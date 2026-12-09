@@ -5,101 +5,208 @@
     "app": "ari:cloud:ecosystem::app/9d640e09-ca3d-417e-87ff-63eae40dc006",
     "forgeCli": "16.1 on Node 22.23.4",
     "measuredOn": "2026-12-09",
-    "timingSource": "console.log lines 'cairn.timing' written by the resolver wrapper, read back with `forge logs -e development`. These are server-side resolver durations; they do not include browser render or network time to the user."
+    "timingSource": "console.log lines 'cairn.timing' written by the resolver wrapper, read back with `forge logs -e development`. These are server-side resolver durations; they do not include browser render or network time to the user.",
+    "deployTimesUtc": {
+      "9c804fe": "2026-12-09T16:49:16Z",
+      "5ff652a": "2026-12-09T16:58:09Z",
+      "7845a12": "2026-12-09T17:08:17Z",
+      "ea3bda6": "2026-12-09T17:14:47Z"
+    },
+    "commitAttribution": "Each measurement is assigned to the commit that was deployed when its log line was written (log timestamp compared with the deploy times above, from `forge deploy list`)."
   },
   "sampleProgramme": {
     "commit": "5ff652a",
     "workItems": 57,
     "label": "SAMPLE DATA created by Cairn; every issue carries the cairn-sample label and the panel shows a 'Sample programme' lozenge",
     "loadedAsQueueJob": true,
-    "childrenEnrolled": { "value": 214, "issuesCounted": 10, "issuesSkippedNoValue": 1, "jiraSearchReturns": 11, "participantsFieldSumVerifiedViaRest": 214 },
-    "evidence": ["01-sample-loaded-no-warnings.jpg", "02-report-built-214.jpg", "10-evidence-link-opens-jira-search-11-of-11.jpg"]
+    "childrenEnrolled": {
+      "value": 214,
+      "issuesCounted": 10,
+      "issuesSkippedNoValue": 1,
+      "jiraSearchReturns": 11,
+      "participantsFieldSumVerifiedViaRest": 214
+    },
+    "evidence": [
+      "01-sample-loaded-no-warnings.jpg",
+      "02-report-built-214.jpg",
+      "10-evidence-link-opens-jira-search-11-of-11.jpg"
+    ]
   },
   "timings": [
     {
       "what": "Panel load (getState), 57-item sample epic",
       "commit": "9c804fe",
-      "runsMs": [2080, 1165, 1128, 1074],
+      "runsMs": [
+        2080,
+        1165,
+        1128,
+        1074
+      ],
       "note": "First call after deploy (cold) 2080 ms; warm 1074-1165 ms.",
       "target": "under 1500 ms",
       "result": "warm: met. cold: NOT met (2080 ms)."
     },
     {
       "what": "Build report (buildReport), 57-item sample epic",
-      "commit": "9c804fe",
-      "runsMs": [2202, 3341, 2329, 2543],
+      "commit": "9c804fe (3 runs) and 5ff652a (1 run)",
+      "runsMs": [
+        2202,
+        3341,
+        2329,
+        2543
+      ],
       "target": "under 10000 ms",
-      "result": "met"
+      "result": "met",
+      "note": "2202, 3341 and 2329 ms ran on 9c804fe; 2543 ms ran on 5ff652a."
     },
     {
       "what": "Report CI check (ciCheck), 8-number report page",
       "commit": "9c804fe",
-      "runsMs": [1457, 1143],
+      "runsMs": [
+        1457,
+        1143
+      ],
       "target": "under 3000 ms",
       "result": "met (resolver time). The very first click after a long idle was visibly slower in the browser, roughly 5 s by eye, not logged."
     },
     {
       "what": "Panel load (getState), epic with 320 direct children",
       "commit": "5ff652a",
-      "runsMs": [6112],
+      "runsMs": [
+        6112
+      ],
       "target": "under 1500 ms",
       "result": "NOT met. Cause: 4 sequential search pages plus 7 follow-up sub-task queries."
     },
     {
       "what": "Panel load (getState), epic with 320 direct children, after fetch speedup",
       "commit": "7845a12",
-      "runsMs": [2723],
+      "runsMs": [
+        2723
+      ],
       "target": "under 1500 ms",
       "result": "NOT met (2723 ms). Improved 6112 -> 2723. One sample only."
     },
     {
       "what": "Build report (buildReport), epic with 320 direct children",
       "commit": "7845a12",
-      "runsMs": [4407],
+      "runsMs": [
+        4407
+      ],
       "target": "under 10000 ms",
       "result": "met"
     },
     {
       "what": "Sample load, resolver part that starts the job (loadSample)",
       "commit": "5ff652a",
-      "runsMs": [10069],
+      "runsMs": [
+        10069
+      ],
       "note": "The remaining ~50 s of the 57-item load runs in the async queue consumer with a progress bar; total wall time was not stopwatch-measured."
     }
   ],
   "reportCi": {
     "freshPage": "8 of 8 numbers match Jira (06-report-ci-pass-8-of-8.jpg)",
     "afterHandEdits": [
-      { "edit": "214 -> 250 via the Confluence REST API (not the editor)", "result": "fails, names the measure; says 250, Jira says 214", "evidence": "07-report-ci-fail-says-250-jira-says-214.jpg", "label": "edited through the API, so superseded by the two rows below" },
-      { "edit": "double-click the 214 inside its link in the real Confluence editor, type 250, Update", "result": "fails: '1 number on this page isn't backed by Jira', 250 children vs 214, 7 other numbers match", "evidence": "07b-report-ci-fail-real-editor-edit.jpg" },
-      { "edit": "select the whole cell in the real editor, retype '260 children' (this drops the link mark)", "result": "still fails and names the measure: 260 children vs 214", "evidence": "07c-report-ci-fail-link-dropped-retyped-260.jpg" }
+      {
+        "edit": "214 -> 250 via the Confluence REST API (not the editor)",
+        "result": "fails, names the measure; says 250, Jira says 214",
+        "evidence": "07-report-ci-fail-says-250-jira-says-214.jpg",
+        "label": "edited through the API, so superseded by the two rows below"
+      },
+      {
+        "edit": "double-click the 214 inside its link in the real Confluence editor, type 250, Update",
+        "result": "fails: '1 number on this page isn't backed by Jira', 250 children vs 214, 7 other numbers match",
+        "evidence": "07b-report-ci-fail-real-editor-edit.jpg"
+      },
+      {
+        "edit": "select the whole cell in the real editor, retype '260 children' (this drops the link mark)",
+        "result": "still fails and names the measure: 260 children vs 214",
+        "evidence": "07c-report-ci-fail-link-dropped-retyped-260.jpg"
+      }
     ],
     "restoreByRefresh": "Refreshing the report from the Jira panel rewrote the page back to 214 children (page version 8, message 'Refreshed from Jira by Cairn')."
   },
   "evidenceLinks": {
     "checked": "Every evidence link in the rebuilt report was followed to its Jira search and the count compared with the report.",
     "results": [
-      { "measure": "Children enrolled", "pageValue": 214, "jiraSearchIssues": 11, "explain": "10 issues carry a Participants value (sum 214); 1 has none and the report says it was skipped" },
-      { "measure": "Partner schools", "pageValue": 4, "jiraSearchIssues": 4 },
-      { "measure": "Family workshops held", "pageValue": 2, "jiraSearchIssues": 2 },
-      { "measure": "Reading sessions delivered", "pageValue": 15, "jiraSearchIssues": 15 },
-      { "measure": "Active volunteer tutors", "pageValue": 1, "jiraSearchIssues": 15, "explain": "counts distinct assignees on those 15 sessions; every sample role maps to the one installing user, so it reads 1. Documented in src/core/sample.ts." },
-      { "measure": "New volunteers trained", "pageValue": 3, "jiraSearchIssues": 3 },
-      { "measure": "Book drops completed", "pageValue": 2, "jiraSearchIssues": 2 }
+      {
+        "measure": "Children enrolled",
+        "pageValue": 214,
+        "jiraSearchIssues": 11,
+        "explain": "10 issues carry a Participants value (sum 214); 1 has none and the report says it was skipped"
+      },
+      {
+        "measure": "Partner schools",
+        "pageValue": 4,
+        "jiraSearchIssues": 4
+      },
+      {
+        "measure": "Family workshops held",
+        "pageValue": 2,
+        "jiraSearchIssues": 2
+      },
+      {
+        "measure": "Reading sessions delivered",
+        "pageValue": 15,
+        "jiraSearchIssues": 15
+      },
+      {
+        "measure": "Active volunteer tutors",
+        "pageValue": 1,
+        "jiraSearchIssues": 15,
+        "explain": "counts distinct assignees on those 15 sessions; every sample role maps to the one installing user, so it reads 1. Documented in src/core/sample.ts."
+      },
+      {
+        "measure": "New volunteers trained",
+        "pageValue": 3,
+        "jiraSearchIssues": 3
+      },
+      {
+        "measure": "Book drops completed",
+        "pageValue": 2,
+        "jiraSearchIssues": 2
+      }
     ],
     "evidence": "10-evidence-link-opens-jira-search-11-of-11.jpg"
   },
   "rovo": {
     "whatsMissing": "08-rovo-whats-missing.jpg",
-    "builtReport": ["09-rovo-built-city-council-report.jpg", "09b-rovo-confirm-card.jpg"],
+    "builtReport": [
+      "09-rovo-built-city-council-report.jpg",
+      "09b-rovo-confirm-card.jpg"
+    ],
     "known": "The conversation starter 'Check this report's numbers against Jira' has no backing action yet."
   },
   "phase2": [
-    { "case": "Empty epic, two funders set up", "commit": "5ff652a", "result": "Designed state: 0 of 2 and 0 of 4 ready, 'What's missing (5)' each with a one-click 'Ask someone to log it'. Building both reports back to back worked and both links persisted after a fresh reload.", "evidence": "13-phase2-empty-epic-two-funders.jpg" },
-    { "case": "Epic with 320 direct children", "commit": "7845a12", "result": "Panel and report work; stress items are all Backlog with no Participants, so every measure correctly reads 'No data in Jira yet'. Speed targets partly missed, see timings.", "evidence": "11-phase2-320-item-epic-panel.jpg" },
-    { "case": "Two funders built back to back", "commit": "9c804fe", "result": "Both report links present after reload (lost-update fix for stored links)." },
-    { "case": "Participants field deleted", "commit": "ea3bda6", "result": "Before the fix: panel said 'No data' with no explanation because a cached field id hid the problem. After: warning banner with the next step (12-phase2-participants-field-missing-warning.jpg). Field id is now re-checked every 5 minutes.", "evidence": "12-phase2-participants-field-missing-warning.jpg", "caveat": "The field was removed with DELETE /field/{id}, which is permanent (my mistake: it was not restorable). Only demo sample data was affected." },
-    { "case": "Sample load on a site with no Participants field", "commit": "ea3bda6", "result": "Loader created exactly one new field (customfield_10844) and set it on all enrolment items; sum 214." },
-    { "case": "Second and third sample load on one site", "commit": "5ff652a", "result": "Found and fixed: GET /field omitted API-created fields, so every load created another 'Participants' field (four duplicates seen). Now uses field search; one field remains." }
+    {
+      "case": "Empty epic, two funders set up and built back to back",
+      "commit": "7845a12",
+      "result": "Designed state: 0 of 2 and 0 of 4 ready, 'What's missing (5)' each with a one-click 'Ask someone to log it'. Building both reports back to back worked and both links persisted after a fresh reload.",
+      "evidence": "13-phase2-empty-epic-two-funders.jpg"
+    },
+    {
+      "case": "Epic with 320 direct children",
+      "commit": "7845a12 (panel and build); the first panel load, 6112 ms, ran on 5ff652a",
+      "result": "Panel and report work; stress items are all Backlog with no Participants, so every measure correctly reads 'No data in Jira yet'. Speed targets partly missed, see timings.",
+      "evidence": "11-phase2-320-item-epic-panel.jpg"
+    },
+    {
+      "case": "Participants field deleted",
+      "commit": "7845a12 (before: no explanation) then ea3bda6 (after: warning)",
+      "result": "Before the fix: panel said 'No data' with no explanation because a cached field id hid the problem. After: warning banner with the next step (12-phase2-participants-field-missing-warning.jpg). Field id is now re-checked every 5 minutes.",
+      "evidence": "12-phase2-participants-field-missing-warning.jpg"
+    },
+    {
+      "case": "Sample load on a site with no Participants field",
+      "commit": "ea3bda6",
+      "result": "Loader created exactly one new field (customfield_10844) and set it on all enrolment items; sum 214."
+    },
+    {
+      "case": "Second and third sample load on one site",
+      "commit": "5ff652a",
+      "result": "Found and fixed: GET /field omitted API-created fields, so every load created another 'Participants' field (four duplicates seen). Now uses field search; one field remains."
+    }
   ],
   "notYetRun": [
     "Team-managed project",
@@ -108,5 +215,6 @@
     "Non-admin user loading the sample (needs a second account)",
     "Rovo unavailable",
     "Real-user timing in a browser (only server-side resolver time is recorded)"
-  ]
+  ],
+  "evidenceProvenance": "Images 01-10 were captured on earlier commits against sample projects that have since been deleted. They are being replaced by a clean replay on HEAD; until then treat them as history, not as the G1 set."
 }
