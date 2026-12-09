@@ -32,7 +32,8 @@ modules:
   rovo:agent:
     - key: cairn-agent
       name: Cairn
-      description: Builds funder reports from the work your team tracks in Jira, and tells you what's missing before the funder does.
+      description: Builds funder reports from the work your team tracks in Jira, and
+        tells you what's missing before the funder does.
       prompt: resource:agent-resource;prompts/agent.txt
       conversationStarters:
         - Build the Community Foundation report for this programme
@@ -47,7 +48,9 @@ modules:
       name: Build funder report
       function: act-build
       actionVerb: CREATE
-      description: Create or refresh the Confluence report for a programme epic in one funder's format. Every number is computed by Cairn from Jira and linked to its evidence.
+      description: Create or refresh the Confluence report for a programme epic in one
+        funder's format. Every number is computed by Cairn from Jira and linked
+        to its evidence.
       inputs:
         epicKey:
           title: Programme epic key
@@ -58,12 +61,14 @@ modules:
           title: Funder profile id
           type: string
           required: true
-          description: One of the funder profiles set up for this epic, e.g. community_foundation
+          description: One of the funder profiles set up for this epic, e.g.
+            community_foundation
     - key: whats-missing
       name: What's missing
       function: act-missing
       actionVerb: GET
-      description: List the measures a funder requires that Jira can't back yet, with who can fill each one.
+      description: List the measures a funder requires that Jira can't back yet, with
+        who can fill each one.
       inputs:
         epicKey:
           title: Programme epic key
@@ -121,4 +126,4 @@ app:
   runtime:
     name: nodejs22.x
     memoryMB: 512
-  id: ari:cloud:ecosystem::app/REPLACE_AFTER_FORGE_REGISTER
+  id: ari:cloud:ecosystem::app/9d640e09-ca3d-417e-87ff-63eae40dc006
