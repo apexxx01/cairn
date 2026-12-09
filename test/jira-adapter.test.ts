@@ -118,7 +118,7 @@ describe('addFieldToProjectScreens', () => {
   const base = () => ({
     '/rest/api/3/project/RBC': { id: '10010', key: 'RBC', name: 'RBC' },
     '/rest/api/3/issuetypescreenscheme/project': { values: [{ issueTypeScreenScheme: { id: '7' } }] },
-    '/rest/api/3/issuetypescreenscheme/7/mapping': { values: [{ screenSchemeId: '5' }, { screenSchemeId: '5' }] },
+    '/rest/api/3/issuetypescreenscheme/mapping': { values: [{ screenSchemeId: '5' }, { screenSchemeId: '5' }] },
     '/rest/api/3/screenscheme': { values: [{ screens: { create: 1, edit: 2, view: 9, default: 3 } }] },
   });
 
@@ -141,6 +141,9 @@ describe('addFieldToProjectScreens', () => {
     expect(r).toEqual({ ok: true, added: 3 });
     expect(posted.sort()).toEqual(['/rest/api/3/screens/1/tabs/11/fields', '/rest/api/3/screens/2/tabs/21/fields', '/rest/api/3/screens/3/tabs/31/fields']);
     expect(h.jira.mock.calls.every((c) => !/screens\/9\//.test(path(c)))).toBe(true);
+    // Verified live: Jira only serves GET at /issuetypescreenscheme/mapping?issueTypeScreenSchemeId=..., the
+    // /issuetypescreenscheme/{id}/mapping path is PUT-only and fails for an app with "Authentication Required".
+    expect(h.jira.mock.calls.map(path)).toContain('/rest/api/3/issuetypescreenscheme/mapping?issueTypeScreenSchemeId=7&maxResults=100');
   });
 
   it('is idempotent: a screen that already has the field is left alone', async () => {

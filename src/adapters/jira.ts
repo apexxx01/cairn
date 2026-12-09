@@ -605,7 +605,7 @@ export async function addFieldToProjectScreens(projectKey: string, fieldId: stri
     if (!itssId) return { ok: false, added: 0, reason: 'team-managed' };
 
     const mappings = await jira<{ values?: Array<{ screenSchemeId?: string }> }>(
-      route`/rest/api/3/issuetypescreenscheme/${itssId}/mapping?maxResults=100`,
+      route`/rest/api/3/issuetypescreenscheme/mapping?issueTypeScreenSchemeId=${itssId}&maxResults=100`,
     );
     const schemeIds = [...new Set((mappings?.values ?? []).map((m) => String(m.screenSchemeId ?? '')).filter(Boolean))];
     const screenIds = new Set<string>();
