@@ -647,3 +647,27 @@ export async function addFieldToProjectScreens(projectKey: string, fieldId: stri
     return { ok: false, added: 0, reason: 'error', message: e instanceof Error ? e.message : String(e) };
   }
 }
+
+
+// ---------------------------------------------------------------------------
+// Issue properties: site-wide storage that both the Jira and the Confluence installation can read
+// (Forge's own key-value storage is isolated per product installation, so it can't carry data between them).
+// ---------------------------------------------------------------------------
+
+/** The value of an issue property, or null if the issue has none (or it can't be read). */
+export async function getIssueProperty<T = unknown>(issueKey: string, prop: string, as: As = 'user'): Promise<T | null> {
+  const key = assertIssueKey(issueKey);
+  try {
+    const r = await jira<{ value?: T }>(route`/rest/api/3/issue/${key}/properties/${prop}`, {}, as);
+    return (r?.value ?? null) as T | null;
+  } catch (e) {
+    if (isCairnError(e) && e.code === 'not_found') return null;
+    throw e;
+  }
+}
+
+/** Create or replace an issue property. Needs permission to edit the issue. */
+export async function setIssueProperty(issueKey: string, prop: string, value: unknown, as: As = 'user'): Promise<void> {
+  const key = assertIssueKey(issueKey);
+  await jira(route`/rest/api/3/issue/${key}/properties/${prop}`, { method: 'PUT', json: value }, as);
+}

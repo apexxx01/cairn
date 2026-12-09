@@ -1,5 +1,7 @@
 /** Forge KVS persistence: grants, report links, page bindings, settings. Plain JSON values. */
 import { kvs } from '@forge/kvs';
+import { getPageProperty, setPageProperty } from './confluence';
+import { getIssueProperty, setIssueProperty } from './jira';
 import type { GrantConfig } from '../core/contracts';
 import type { SampleJob } from '../core/sampleJob';
 
@@ -30,28 +32,83 @@ const CURRENT_SAMPLE_KEY = 'sample:current';
 const GRANTS_INDEX_KEY = 'grants:index';
 export const GRANTS_INDEX_MAX = 50;
 
+// ---------------------------------------------------------------------------
+// Why grants, report links and page bindings live in TWO places.
+//
+// Forge's key-value storage is isolated per product installation: what the Jira panel saves, the Confluence
+// byline (Report CI) and a Rovo action run from Confluence can't see. Verified on a real site. So the source of
+// truth is something both installations can read through the product APIs:
+//   - the epic's issue property `cairn.epic` ({ grant, links }), and
+//   - the report page's property `cairn-binding` ({ epicKey, funderId }).
+// KVS stays as a fast cache and as the fallback when the user can't edit the epic.
+// ---------------------------------------------------------------------------
+
+const EPIC_PROP = 'cairn.epic';
+const PAGE_PROP = 'cairn-binding';
+
+interface EpicRecord {
+  grant?: GrantConfig;
+  links?: Record<string, ReportLink>;
+}
+
+async function readEpicRecord(epicKey: string): Promise<EpicRecord | null> {
+  try {
+    const v = await getIssueProperty<EpicRecord>(epicKey, EPIC_PROP);
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null; // can't read it (no permission, or Jira hiccup): the KVS copy is the fallback
+  }
+}
+
+async function writeEpicRecord(epicKey: string, patch: (r: EpicRecord) => EpicRecord): Promise<void> {
+  try {
+    const cur = (await readEpicRecord(epicKey)) ?? {};
+    await setIssueProperty(epicKey, EPIC_PROP, patch(cur));
+  } catch (e) {
+    console.warn('cairn: could not mirror to the epic property', epicKey, e instanceof Error ? e.message : String(e));
+  }
+}
+
 export async function getGrant(epicKey: string): Promise<GrantConfig | null> {
+  const rec = await readEpicRecord(epicKey);
+  if (rec?.grant) return rec.grant;
   return (await kvs.get<GrantConfig>(grantKey(epicKey))) ?? null;
 }
 
 export async function saveGrant(grant: GrantConfig): Promise<void> {
   await kvs.set(grantKey(grant.epicKey), grant);
+  await writeEpicRecord(grant.epicKey, (r) => ({ ...r, grant }));
 }
 
 export async function getReportLink(epicKey: string, funderId: string): Promise<ReportLink | null> {
+  const rec = await readEpicRecord(epicKey);
+  const fromProp = rec?.links?.[funderId];
+  if (fromProp) return fromProp;
   return (await kvs.get<ReportLink>(linkKey(epicKey, funderId))) ?? null;
 }
 
 export async function saveReportLink(epicKey: string, funderId: string, link: ReportLink): Promise<void> {
   await kvs.set(linkKey(epicKey, funderId), link);
+  await writeEpicRecord(epicKey, (r) => ({ ...r, links: { ...(r.links ?? {}), [funderId]: link } }));
 }
 
 export async function getPageBinding(pageId: string): Promise<PageBinding | null> {
+  try {
+    const v = await getPageProperty<PageBinding>(pageId, PAGE_PROP);
+    if (v && typeof v === 'object' && (v as PageBinding).epicKey) return v as PageBinding;
+  } catch {
+    /* fall through to the cache */
+  }
   return (await kvs.get<PageBinding>(bindingKey(pageId))) ?? null;
 }
 
 export async function savePageBinding(pageId: string, binding: PageBinding): Promise<void> {
   await kvs.set(bindingKey(pageId), binding);
+  try {
+    await setPageProperty(pageId, PAGE_PROP, binding);
+  } catch (e) {
+    console.warn('cairn: could not store the binding on the page', pageId, e instanceof Error ? e.message : String(e));
+  }
 }
 
 export async function getSettings(): Promise<Settings> {

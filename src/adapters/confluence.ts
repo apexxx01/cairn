@@ -152,3 +152,50 @@ export async function getPageAdf(pageId: string): Promise<PageAdf> {
     spaceId: String(r?.spaceId ?? ''),
   };
 }
+
+
+// ---------------------------------------------------------------------------
+// Page properties: how a page remembers which epic and funder built it, readable from either product
+// installation (Forge's key-value storage is isolated per installation).
+// ---------------------------------------------------------------------------
+
+interface PageProp {
+  id: string;
+  key: string;
+  value: unknown;
+  version?: { number?: number };
+}
+
+async function findPageProp(pageId: string, key: string): Promise<PageProp | null> {
+  const id = assertPageId(pageId);
+  const r = await confluence<{ results?: PageProp[] }>(route`/wiki/api/v2/pages/${id}/properties?key=${key}`);
+  return (r?.results ?? []).find((p) => p.key === key) ?? null;
+}
+
+/** The value of a page property (parsed if Confluence returned it as a JSON string), or null. */
+export async function getPageProperty<T = unknown>(pageId: string, key: string): Promise<T | null> {
+  const p = await findPageProp(pageId, key);
+  if (!p) return null;
+  if (typeof p.value === 'string') {
+    try {
+      return JSON.parse(p.value) as T;
+    } catch {
+      return p.value as unknown as T;
+    }
+  }
+  return (p.value ?? null) as T | null;
+}
+
+/** Create or update a page property. */
+export async function setPageProperty(pageId: string, key: string, value: unknown): Promise<void> {
+  const id = assertPageId(pageId);
+  const existing = await findPageProp(id, key);
+  if (!existing) {
+    await confluence(route`/wiki/api/v2/pages/${id}/properties`, { method: 'POST', json: { key, value } });
+    return;
+  }
+  await confluence(route`/wiki/api/v2/pages/${id}/properties/${existing.id}`, {
+    method: 'PUT',
+    json: { key, value, version: { number: (existing.version?.number ?? 1) + 1 } },
+  });
+}
