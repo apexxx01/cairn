@@ -1,0 +1,337 @@
+/**
+ * Cairn UI copy and pure helpers. No Forge, React or clock imports: everything here is
+ * unit tested (test/ui-copy.test.ts). Tone: plain, warm, never says "template" (it is a
+ * "funder profile").
+ */
+import type { CiResult, CiRow, MissingReason, PeriodSpec } from '../core/contracts';
+
+// ---------------------------------------------------------------------------
+// Resolver response shapes (mirror src/index.ts)
+// ---------------------------------------------------------------------------
+
+export interface ApiError {
+  code: string;
+  message: string;
+  hint?: string;
+}
+export type ApiFail = { ok: false; error: ApiError };
+export type ApiOk<T> = { ok: true } & T;
+export type ApiResult<T> = ApiOk<T> | ApiFail;
+
+export interface ProfileOption {
+  id: string;
+  name: string;
+  shortName: string;
+}
+export interface SpaceOption {
+  id: string;
+  key: string;
+  name: string;
+}
+export interface ReportInfo {
+  pageId: string;
+  url: string;
+  builtAt: string;
+  fingerprint: string;
+}
+export interface MissingItem {
+  metricId: string;
+  label: string;
+  reason: MissingReason | string;
+  ownerAccountId: string | null;
+  ownerName?: string | null;
+  gapTaskKey: string | null;
+}
+export interface ReadinessInfo {
+  pct: number;
+  requiredOk: number;
+  requiredTotal: number;
+  missing: MissingItem[];
+}
+export interface GrantInfo {
+  epicKey: string;
+  programmeName: string;
+  funderIds: string[];
+}
+export interface PanelState {
+  grant: GrantInfo | null;
+  profiles: ProfileOption[];
+  reports: Record<string, ReportInfo>;
+  readiness: Record<string, ReadinessInfo>;
+  spaces: SpaceOption[];
+  isSample: boolean;
+  lastSpaceId?: string | null;
+}
+
+/** Turn anything thrown (or a malformed reply) into the error shape the UI renders. */
+export function toApiError(e: unknown): ApiError {
+  if (e && typeof e === 'object') {
+    const o = e as { error?: Partial<ApiError>; message?: unknown; code?: unknown };
+    if (o.error && typeof o.error.message === 'string') {
+      return { code: String(o.error.code ?? 'ERROR'), message: o.error.message, hint: o.error.hint };
+    }
+    if (typeof o.message === 'string' && o.message) {
+      return { code: typeof o.code === 'string' ? o.code : 'ERROR', message: o.message };
+    }
+  }
+  return {
+    code: 'UNREACHABLE',
+    message: "Cairn couldn't reach its service just now.",
+    hint: 'Check your connection and try again. Nothing was changed.',
+  };
+}
+
+export function errorHint(err: ApiError): string {
+  return err.hint && err.hint.trim() ? err.hint : 'Try again in a moment. If it keeps happening, tell your Jira admin.';
+}
+
+// ---------------------------------------------------------------------------
+// Words
+// ---------------------------------------------------------------------------
+
+export function plural(n: number, one: string, many: string): string {
+  return n === 1 ? one : many;
+}
+export const countOf = (n: number, one: string, many: string): string => `${n} ${plural(n, one, many)}`;
+
+/** 1234.5 -> "1,234.5", null -> an em dash. */
+export function formatValue(v: number | null | undefined): string {
+  if (v === null || v === undefined || !Number.isFinite(v)) return '—';
+  return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2 });
+}
+
+// ---------------------------------------------------------------------------
+// Grant card
+// ---------------------------------------------------------------------------
+
+export function formatReadiness(requiredOk: number, requiredTotal: number): string {
+  if (requiredTotal <= 0) return 'Nothing required yet';
+  return `${requiredOk} of ${requiredTotal} ready`;
+}
+
+/** 0..1 for ProgressBar. A funder that requires nothing has nothing missing, so it reads as full. */
+export function progressValue(requiredOk: number, requiredTotal: number): number {
+  if (requiredTotal <= 0) return 1;
+  return Math.max(0, Math.min(1, requiredOk / requiredTotal));
+}
+
+export type ReadyLozenge = { label: 'Ready' | 'Gaps'; appearance: 'success' | 'moved' };
+export function readyLozenge(requiredOk: number, requiredTotal: number): ReadyLozenge {
+  return requiredOk >= requiredTotal
+    ? { label: 'Ready', appearance: 'success' }
+    : { label: 'Gaps', appearance: 'moved' };
+}
+
+const REASONS: Record<string, string> = {
+  noData: 'No data in Jira yet',
+  unmapped: "Jira isn't tracking this yet",
+  noValue: 'Waiting for someone to enter it',
+};
+/** Plain reason for a missing measure. Unknown codes fall back to something kind, never a raw code. */
+export function reasonText(reason: string | null | undefined): string {
+  if (!reason) return REASONS.noData as string;
+  if (REASONS[reason]) return REASONS[reason] as string;
+  return /\s/.test(reason) ? reason : (REASONS.noData as string);
+}
+
+export function askLabel(ownerName?: string | null, hasOwner = false): string {
+  const who = ownerName && ownerName.trim() ? ownerName.trim() : hasOwner ? 'them' : 'someone';
+  return `Ask ${who} to log it`;
+}
+
+export function buildLabel(hasReport: boolean): string {
+  return hasReport ? 'Refresh' : 'Build report';
+}
+
+/** "just now", "12 min ago", "3 h ago", "yesterday", else "9 Dec". `now` is passed in. */
+export function builtAtText(iso: string, now: Date): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return 'built earlier';
+  const mins = Math.floor((now.getTime() - t) / 60000);
+  if (mins < 1) return 'built just now';
+  if (mins < 60) return `built ${mins} min ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `built ${hours} h ago`;
+  if (hours < 48) return 'built yesterday';
+  const d = new Date(t);
+  const month = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getUTCMonth()];
+  return `built ${d.getUTCDate()} ${month}`;
+}
+
+export interface GapGroup {
+  metricId: string;
+  label: string;
+  reason: string;
+  ownerAccountId: string | null;
+  ownerName: string | null;
+  gapTaskKey: string | null;
+  /** Funder ids that need this measure; the first one is used to file the task. */
+  funderIds: string[];
+}
+/** One entry per missing measure across all funders, in the order they first appear. */
+export function groupGaps(funderIds: string[], readiness: Record<string, ReadinessInfo>): GapGroup[] {
+  const byId = new Map<string, GapGroup>();
+  for (const fid of funderIds) {
+    for (const m of readiness[fid]?.missing ?? []) {
+      const g = byId.get(m.metricId);
+      if (g) {
+        g.funderIds.push(fid);
+        g.gapTaskKey = g.gapTaskKey ?? m.gapTaskKey ?? null;
+        g.ownerAccountId = g.ownerAccountId ?? m.ownerAccountId ?? null;
+        g.ownerName = g.ownerName ?? m.ownerName ?? null;
+      } else {
+        byId.set(m.metricId, {
+          metricId: m.metricId,
+          label: m.label,
+          reason: reasonText(m.reason),
+          ownerAccountId: m.ownerAccountId ?? null,
+          ownerName: m.ownerName ?? null,
+          gapTaskKey: m.gapTaskKey ?? null,
+          funderIds: [fid],
+        });
+      }
+    }
+  }
+  return [...byId.values()];
+}
+
+export function neededFor(names: string[]): string {
+  if (names.length === 0) return '';
+  if (names.length === 1) return `Needed for ${names[0]}`;
+  if (names.length === 2) return `Needed for ${names[0]} and ${names[1]}`;
+  return `Needed for ${names[0]}, ${names[1]} and ${names.length - 2} more`;
+}
+
+export function gapsHeading(n: number): string {
+  return n === 0 ? 'Nothing missing' : `What's missing (${n})`;
+}
+
+// ---------------------------------------------------------------------------
+// Period picker
+// ---------------------------------------------------------------------------
+
+export type PeriodChoice = 'thisQuarter' | 'lastQuarter' | 'grantToDate' | 'custom';
+
+export interface PeriodForm {
+  choice: PeriodChoice;
+  grantStart: string; // YYYY-MM-DD
+  from: string;
+  to: string;
+}
+
+function quarterOf(d: Date): { year: number; quarter: 1 | 2 | 3 | 4 } {
+  return { year: d.getUTCFullYear(), quarter: (Math.floor(d.getUTCMonth() / 3) + 1) as 1 | 2 | 3 | 4 };
+}
+function previousQuarter(q: { year: number; quarter: 1 | 2 | 3 | 4 }): { year: number; quarter: 1 | 2 | 3 | 4 } {
+  return q.quarter === 1 ? { year: q.year - 1, quarter: 4 } : { year: q.year, quarter: (q.quarter - 1) as 1 | 2 | 3 };
+}
+
+export function periodOptions(today: Date): Array<{ label: string; value: PeriodChoice }> {
+  const q = quarterOf(today);
+  const p = previousQuarter(q);
+  return [
+    { label: `This quarter (Q${q.quarter} ${q.year})`, value: 'thisQuarter' },
+    { label: `Last quarter (Q${p.quarter} ${p.year})`, value: 'lastQuarter' },
+    { label: 'Grant to date', value: 'grantToDate' },
+    { label: 'Custom dates', value: 'custom' },
+  ];
+}
+
+export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Returns the spec, or a plain-words problem the form can show. */
+export function periodSpecFor(form: PeriodForm, today: Date): { spec: PeriodSpec } | { problem: string } {
+  const q = quarterOf(today);
+  switch (form.choice) {
+    case 'thisQuarter':
+      return { spec: { kind: 'quarter', ...q } };
+    case 'lastQuarter':
+      return { spec: { kind: 'quarter', ...previousQuarter(q) } };
+    case 'grantToDate':
+      if (!ISO_DATE.test(form.grantStart)) return { problem: 'Pick the date the grant started.' };
+      return { spec: { kind: 'grantToDate', start: form.grantStart } };
+    case 'custom':
+      if (!ISO_DATE.test(form.from) || !ISO_DATE.test(form.to)) return { problem: 'Pick both a start and an end date.' };
+      if (form.from > form.to) return { problem: 'The end date is before the start date.' };
+      return { spec: { kind: 'fixed', from: form.from, to: form.to } };
+  }
+}
+
+export function setupProblem(funderCount: number, programmeName: string): string | null {
+  if (funderCount === 0) return 'Pick at least one funder profile.';
+  if (!programmeName.trim()) return 'Give the programme a name.';
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Report CI
+// ---------------------------------------------------------------------------
+
+export function ciRowsByStatus(rows: CiRow[], status: CiRow['status']): CiRow[] {
+  return rows.filter((r) => r.status === status);
+}
+
+/** The pass line. "All 1 numbers" is never shown. */
+export function ciPassHeadline(checked: number): string {
+  if (checked <= 0) return 'No numbers to check yet';
+  if (checked === 1) return '✓ The 1 number matches Jira';
+  return `✓ All ${checked} numbers match Jira`;
+}
+
+export function ciFailTitle(mismatches: number): string {
+  return mismatches === 1
+    ? "1 number on this page isn't backed by Jira"
+    : `${mismatches} numbers on this page aren't backed by Jira`;
+}
+
+export function ciUnknownTitle(unlinked: number): string {
+  return unlinked === 1
+    ? '1 number lost its Jira link when edited'
+    : `${unlinked} numbers lost their Jira link when edited`;
+}
+
+export function ciUnknownBody(unlinked: number): string {
+  return unlinked === 1
+    ? "Cairn can't tell where it came from, so it can't vouch for it. Re-build the report, or paste the number back in from the Jira-linked figure."
+    : "Cairn can't tell where they came from, so it can't vouch for them. Re-build the report, or paste the numbers back in from the Jira-linked figures.";
+}
+
+export function ciAbsentNote(n: number): string {
+  return n === 1 ? '1 measure from Jira is no longer on this page.' : `${n} measures from Jira are no longer on this page.`;
+}
+
+export type CiView = {
+  kind: 'pass' | 'fail' | 'unknown';
+  headline: string;
+  matched: number;
+  mismatched: number;
+  unlinked: number;
+  absent: number;
+};
+/** One place that decides what the byline popup says. Fail beats unknown beats pass. */
+export function ciView(res: Pick<CiResult, 'status' | 'checked' | 'mismatches' | 'rows'>): CiView {
+  const unlinked = ciRowsByStatus(res.rows, 'unlinked').length;
+  const absent = ciRowsByStatus(res.rows, 'missingOnPage').length;
+  const matched = ciRowsByStatus(res.rows, 'match').length;
+  const mismatched = res.mismatches;
+  if (res.status === 'fail') return { kind: 'fail', headline: ciFailTitle(mismatched), matched, mismatched, unlinked, absent };
+  if (res.status === 'unknown') return { kind: 'unknown', headline: ciUnknownTitle(unlinked), matched, mismatched, unlinked, absent };
+  return { kind: 'pass', headline: ciPassHeadline(res.checked), matched, mismatched, unlinked, absent };
+}
+
+/** Short "the page says" text; a missing/empty cell reads as a dash, not "null". */
+export function pageSays(row: Pick<CiRow, 'pageText' | 'pageValue'>): string {
+  if (row.pageText && row.pageText.trim()) return row.pageText.trim();
+  return formatValue(row.pageValue);
+}
+
+export function jiraSays(row: Pick<CiRow, 'ledgerValue'>): string {
+  return row.ledgerValue === null ? 'No value yet' : formatValue(row.ledgerValue);
+}
+
+/** Error codes the backend uses (or may use) for a page that Cairn didn't build. */
+export function isNotCairnPage(code: string | undefined): boolean {
+  return !!code && /NOT_?(A_)?CAIRN|NO_?(CAIRN_)?REPORT|UNKNOWN_PAGE|NOT_TRACKED/i.test(code);
+}
+
+export const NOT_CAIRN_TEXT = "This page wasn't built by Cairn, so there's nothing to check against Jira.";

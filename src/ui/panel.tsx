@@ -1,0 +1,567 @@
+/**
+ * Cairn Grant card: the Jira Epic panel (UI Kit).
+ * States: loading, error, not set up (friendly empty state + setup form), set up
+ * (per-funder rows, space picker, "what's missing").
+ */
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import ForgeReconciler, {
+  Badge,
+  Box,
+  Button,
+  DatePicker,
+  EmptyState,
+  Heading,
+  Inline,
+  Label,
+  Link,
+  LinkButton,
+  Lozenge,
+  ProgressBar,
+  Select,
+  SectionMessage,
+  Spinner,
+  Stack,
+  Text,
+  Textfield,
+  User,
+  useProductContext,
+  useIssueProperty,
+  xcss,
+} from '@forge/react';
+import { invoke, requestJira } from '@forge/bridge';
+import {
+  askLabel,
+  buildLabel,
+  builtAtText,
+  errorHint,
+  formatReadiness,
+  gapsHeading,
+  groupGaps,
+  neededFor,
+  periodOptions,
+  periodSpecFor,
+  progressValue,
+  readyLozenge,
+  setupProblem,
+  toApiError,
+} from './copy';
+import type { ApiError, ApiResult, PanelState, PeriodChoice, PeriodForm, ProfileOption, SpaceOption } from './copy';
+
+// ---------------------------------------------------------------------------
+// Plumbing
+// ---------------------------------------------------------------------------
+
+async function call<T = Record<string, never>>(fn: string, payload: Record<string, unknown>): Promise<ApiResult<T>> {
+  try {
+    const res = (await invoke(fn, payload)) as ApiResult<T> | undefined;
+    if (res && typeof res === 'object' && 'ok' in res) return res;
+    return { ok: false, error: toApiError(undefined) };
+  } catch (e) {
+    return { ok: false, error: toApiError(e) };
+  }
+}
+
+const card = xcss({
+  padding: 'space.150',
+  borderRadius: 'radius.medium',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderColor: 'color.border',
+  backgroundColor: 'elevation.surface',
+});
+const softCard = xcss({
+  padding: 'space.150',
+  borderRadius: 'radius.medium',
+  backgroundColor: 'color.background.neutral',
+});
+const accentCard = xcss({
+  padding: 'space.150',
+  borderRadius: 'radius.medium',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderColor: 'color.border.success',
+  backgroundColor: 'color.background.success',
+});
+
+type Opt<V = string> = { label: string; value: V };
+
+function ErrorBanner({ error, onRetry, title }: { error: ApiError; onRetry?: () => void; title?: string }) {
+  return (
+    <SectionMessage appearance="error" title={title ?? error.message}>
+      <Stack space="space.100">
+        <Text>{title ? `${error.message} ${errorHint(error)}` : errorHint(error)}</Text>
+        {onRetry ? (
+          <Inline>
+            <Button onClick={onRetry} iconBefore="retry">
+              Retry
+            </Button>
+          </Inline>
+        ) : null}
+      </Stack>
+    </SectionMessage>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Setup form (also used to edit an existing set-up)
+// ---------------------------------------------------------------------------
+
+function SetupForm(props: {
+  profiles: ProfileOption[];
+  today: Date;
+  initialName: string;
+  initialFunderIds: string[];
+  busy: boolean;
+  submitLabel: string;
+  onSubmit: (v: { funderIds: string[]; period: unknown; programmeName: string }) => void;
+  onCancel?: () => void;
+}) {
+  const { profiles, today } = props;
+  const [funders, setFunders] = useState<Opt[]>(
+    profiles.filter((p) => props.initialFunderIds.includes(p.id)).map((p) => ({ label: p.shortName, value: p.id })),
+  );
+  const [name, setName] = useState(props.initialName);
+  const [choice, setChoice] = useState<PeriodChoice>('thisQuarter');
+  const [grantStart, setGrantStart] = useState(`${today.getUTCFullYear()}-01-01`);
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [touched, setTouched] = useState(false);
+
+  // The epic summary arrives a moment after first render; fill the name in if the user hasn't typed.
+  useEffect(() => {
+    if (!name && props.initialName) setName(props.initialName);
+  }, [props.initialName]);
+
+  const funderOptions: Opt[] = profiles.map((p) => ({ label: p.shortName, value: p.id }));
+  const pOpts = periodOptions(today);
+  const form: PeriodForm = { choice, grantStart, from, to };
+  const period = periodSpecFor(form, today);
+  const problem = setupProblem(funders.length, name) ?? ('problem' in period ? period.problem : null);
+
+  return (
+    <Stack space="space.200">
+      <Stack space="space.050">
+        <Label labelFor="cairn-funders">Which funders need a report?</Label>
+        <Select
+          inputId="cairn-funders"
+          isMulti
+          options={funderOptions}
+          value={funders}
+          placeholder="Choose one or more funder profiles"
+          onChange={(v: Opt[] | null) => setFunders(v ?? [])}
+        />
+      </Stack>
+
+      <Stack space="space.050">
+        <Label labelFor="cairn-period">Reporting period</Label>
+        <Select
+          inputId="cairn-period"
+          options={pOpts}
+          value={pOpts.find((o) => o.value === choice)}
+          onChange={(o: Opt<PeriodChoice> | null) => o && setChoice(o.value)}
+        />
+        {choice === 'grantToDate' ? (
+          <Stack space="space.050">
+            <Label labelFor="cairn-start">Grant started</Label>
+            <DatePicker id="cairn-start" value={grantStart} onChange={(v: string) => setGrantStart(v)} />
+          </Stack>
+        ) : null}
+        {choice === 'custom' ? (
+          <Inline space="space.100" shouldWrap>
+            <Stack space="space.050">
+              <Label labelFor="cairn-from">From</Label>
+              <DatePicker id="cairn-from" value={from} onChange={(v: string) => setFrom(v)} />
+            </Stack>
+            <Stack space="space.050">
+              <Label labelFor="cairn-to">To</Label>
+              <DatePicker id="cairn-to" value={to} onChange={(v: string) => setTo(v)} />
+            </Stack>
+          </Inline>
+        ) : null}
+      </Stack>
+
+      <Stack space="space.050">
+        <Label labelFor="cairn-name">Programme name</Label>
+        <Textfield
+          id="cairn-name"
+          value={name}
+          placeholder="e.g. Reading Buddies"
+          onChange={(e) => setName(e.target.value)}
+        />
+        <Text size="small" color="color.text.subtlest">
+          This is the name funders will see on the report.
+        </Text>
+      </Stack>
+
+      {touched && problem ? <Text color="color.text.danger">{problem}</Text> : null}
+
+      <Inline space="space.100" alignBlock="center">
+        <Button
+          appearance="primary"
+          isDisabled={props.busy}
+          onClick={() => {
+            setTouched(true);
+            if (problem || !('spec' in period)) return;
+            props.onSubmit({ funderIds: funders.map((f) => f.value), period: period.spec, programmeName: name.trim() });
+          }}
+        >
+          {props.submitLabel}
+        </Button>
+        {props.onCancel ? (
+          <Button appearance="subtle" onClick={props.onCancel} isDisabled={props.busy}>
+            Cancel
+          </Button>
+        ) : null}
+        {props.busy ? <Spinner size="small" label="Saving" /> : null}
+      </Inline>
+    </Stack>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// The card
+// ---------------------------------------------------------------------------
+
+type Phase = { kind: 'loading' } | { kind: 'error'; error: ApiError } | { kind: 'ready'; state: PanelState };
+
+const App = () => {
+  const ctx = useProductContext();
+  const extension = (ctx?.extension ?? {}) as { issue?: { key?: string }; project?: { key?: string } };
+  const epicKey = extension.issue?.key ?? '';
+  const projectKey = extension.project?.key ?? epicKey.split('-')[0] ?? '';
+
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
+  const [summary, setSummary] = useState('');
+  const [editing, setEditing] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [spaceId, setSpaceId] = useState<string>('');
+  const [lastSpace, setLastSpace] = useIssueProperty<string>('cairn.lastSpaceId', '');
+  const [building, setBuilding] = useState<string | null>(null);
+  const [asking, setAsking] = useState<string | null>(null);
+  const [made, setMade] = useState<Record<string, { key: string; url: string }>>({});
+  const [notice, setNotice] = useState<{ text: string; href?: string; linkText?: string } | null>(null);
+  const [actionError, setActionError] = useState<{ error: ApiError; retry: () => void } | null>(null);
+  const [sampling, setSampling] = useState(false);
+  const [sampleEpic, setSampleEpic] = useState<string | null>(null);
+
+  const today = useMemo(() => new Date(), []);
+
+  const load = useCallback(async () => {
+    if (!epicKey) return;
+    const res = await call<Omit<PanelState, 'isSample'> & { isSample?: boolean }>('getState', { epicKey });
+    if (res.ok) {
+      const { ok: _ok, ...rest } = res;
+      setPhase({ kind: 'ready', state: { ...rest, isSample: !!rest.isSample, reports: rest.reports ?? {}, readiness: rest.readiness ?? {}, spaces: rest.spaces ?? [], profiles: rest.profiles ?? [] } });
+    } else {
+      setPhase({ kind: 'error', error: res.error });
+    }
+  }, [epicKey]);
+
+  const retry = useCallback(() => {
+    setPhase({ kind: 'loading' });
+    void load();
+  }, [load]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  // Default the programme name to the epic summary.
+  useEffect(() => {
+    if (!epicKey) return;
+    requestJira(`/rest/api/3/issue/${epicKey}?fields=summary`)
+      .then((r) => r.json())
+      .then((j: { fields?: { summary?: string } }) => setSummary(j.fields?.summary ?? ''))
+      .catch(() => undefined);
+  }, [epicKey]);
+
+  // Pick the report space: last used (if still visible), else the backend's hint, else the first.
+  const spaces: SpaceOption[] = phase.kind === 'ready' ? phase.state.spaces : [];
+  useEffect(() => {
+    if (spaces.length === 0 || spaces.some((s) => s.id === spaceId)) return;
+    const remembered = [lastSpace, phase.kind === 'ready' ? phase.state.lastSpaceId : null].find(
+      (id) => id && spaces.some((s) => s.id === id),
+    );
+    setSpaceId((remembered as string | undefined) ?? (spaces[0] as SpaceOption).id);
+  }, [spaces.length, lastSpace]);
+
+  // ---- actions -----------------------------------------------------------
+
+  const setup = async (v: { funderIds: string[]; period: unknown; programmeName: string }) => {
+    setSaving(true);
+    setActionError(null);
+    const res = await call('setupGrant', { epicKey, ...v });
+    setSaving(false);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void setup(v) });
+    setEditing(false);
+    setPhase({ kind: 'loading' });
+    await load();
+  };
+
+  const build = async (funderId: string) => {
+    setBuilding(funderId);
+    setActionError(null);
+    setNotice(null);
+    const res = await call<{ pageUrl: string }>('buildReport', { epicKey, funderId, spaceId });
+    setBuilding(null);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void build(funderId) });
+    void setLastSpace(spaceId);
+    setNotice({ text: 'Report is ready.', href: res.pageUrl, linkText: 'Open it' });
+    await load();
+  };
+
+  const askToLog = async (funderId: string, metricId: string) => {
+    setAsking(metricId);
+    setActionError(null);
+    const res = await call<{ key: string; url: string }>('createGapTask', { epicKey, funderId, metricId });
+    setAsking(null);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void askToLog(funderId, metricId) });
+    setMade((m) => ({ ...m, [metricId]: { key: res.key, url: res.url } }));
+  };
+
+  const trySample = async () => {
+    setSampling(true);
+    setActionError(null);
+    const res = await call<{ epicKey: string }>('loadSample', { projectKey });
+    setSampling(false);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void trySample() });
+    setSampleEpic(res.epicKey);
+  };
+
+  // ---- render ------------------------------------------------------------
+
+  if (phase.kind === 'loading') {
+    return (
+      <Inline space="space.100" alignBlock="center">
+        <Spinner size="medium" label="Loading" />
+        <Text color="color.text.subtle">Reading this programme's work…</Text>
+      </Inline>
+    );
+  }
+
+  if (phase.kind === 'error') {
+    return <ErrorBanner error={phase.error} onRetry={retry} />;
+  }
+
+  const state = phase.state;
+  const sampleDone = sampleEpic ? (
+    <SectionMessage appearance="success" title="Your sample programme is ready">
+      <Stack space="space.100">
+        <Text>It's a separate epic, clearly labelled as sample data. Open it to see the card filled in.</Text>
+        <Inline>
+          <LinkButton appearance="primary" href={`/browse/${sampleEpic}`}>
+            {`Open ${sampleEpic}`}
+          </LinkButton>
+        </Inline>
+      </Stack>
+    </SectionMessage>
+  ) : null;
+
+  const errorBlock = actionError ? <ErrorBanner error={actionError.error} onRetry={actionError.retry} /> : null;
+
+  // ---- Not set up (or editing the set-up) -------------------------------
+  if (!state.grant || editing) {
+    const editingGrant = !!state.grant;
+    return (
+      <Stack space="space.200">
+        {errorBlock}
+        {!editingGrant ? (
+          <EmptyState
+            header="Turn this epic into funder reports"
+            description="Pick the funders you report to. Cairn reads the work already tracked under this epic, builds each funder's report in Confluence, and links every number to the Jira work behind it."
+            width="narrow"
+          />
+        ) : (
+          <Heading size="small" as="h3">
+            Change this programme's set-up
+          </Heading>
+        )}
+        <Box xcss={card}>
+          <SetupForm
+            profiles={state.profiles}
+            today={today}
+            initialName={state.grant?.programmeName ?? summary}
+            initialFunderIds={state.grant?.funderIds ?? []}
+            busy={saving}
+            submitLabel={editingGrant ? 'Save' : 'Set up'}
+            onSubmit={setup}
+            onCancel={editingGrant ? () => setEditing(false) : undefined}
+          />
+        </Box>
+        {!editingGrant ? (
+          sampleEpic ? (
+            sampleDone
+          ) : (
+            <Inline alignBlock="center" space="space.100">
+              <Button appearance="subtle" isDisabled={sampling} onClick={() => void trySample()}>
+                Try it with a sample programme
+              </Button>
+              {sampling ? <Spinner size="small" label="Creating the sample" /> : null}
+            </Inline>
+          )
+        ) : null}
+      </Stack>
+    );
+  }
+
+  // ---- Set up -------------------------------------------------------------
+  const grant = state.grant;
+  const nameOf = (id: string) => state.profiles.find((p) => p.id === id)?.shortName ?? id;
+  const gaps = groupGaps(grant.funderIds, state.readiness);
+  const spaceOpts: Opt[] = spaces.map((s) => ({ label: `${s.name} (${s.key})`, value: s.id }));
+  const now = new Date();
+
+  return (
+    <Stack space="space.200">
+      {errorBlock}
+      {notice ? (
+        <SectionMessage appearance="success">
+          <Text>
+            {notice.text}{' '}
+            {notice.href ? <Link href={notice.href} openNewTab>{notice.linkText ?? 'Open'}</Link> : null}
+          </Text>
+        </SectionMessage>
+      ) : null}
+
+      <Inline spread="space-between" alignBlock="center" shouldWrap>
+        <Stack space="space.025">
+          <Inline space="space.100" alignBlock="center">
+            <Heading size="medium" as="h2">
+              {grant.programmeName}
+            </Heading>
+            {state.isSample ? <Lozenge appearance="discovery">Sample programme</Lozenge> : null}
+          </Inline>
+          <Text size="small" color="color.text.subtlest">
+            Funder reports, built from the work in this epic
+          </Text>
+        </Stack>
+        <Button appearance="subtle" iconBefore="edit" onClick={() => setEditing(true)}>
+          Edit
+        </Button>
+      </Inline>
+
+      <Stack space="space.050">
+        <Label labelFor="cairn-space">Reports go to</Label>
+        {spaceOpts.length > 0 ? (
+          <Select
+            inputId="cairn-space"
+            options={spaceOpts}
+            value={spaceOpts.find((o) => o.value === spaceId)}
+            onChange={(o: Opt | null) => o && setSpaceId(o.value)}
+          />
+        ) : (
+          <SectionMessage appearance="warning" title="No Confluence space to put reports in">
+            <Text>Cairn can't see a Confluence space yet. Ask an admin to make one available, then reload.</Text>
+          </SectionMessage>
+        )}
+      </Stack>
+
+      <Stack space="space.100">
+        {grant.funderIds.map((fid) => {
+          const r = state.readiness[fid] ?? { pct: 0, requiredOk: 0, requiredTotal: 0, missing: [] };
+          const report = state.reports[fid];
+          const lz = readyLozenge(r.requiredOk, r.requiredTotal);
+          const isBuilding = building === fid;
+          return (
+            <Box key={fid} xcss={lz.label === 'Ready' ? accentCard : card}>
+              <Stack space="space.100">
+                <Inline spread="space-between" alignBlock="center">
+                  <Heading size="small" as="h3">
+                    {nameOf(fid)}
+                  </Heading>
+                  <Lozenge appearance={lz.appearance} isBold={lz.label === 'Ready'}>
+                    {lz.label}
+                  </Lozenge>
+                </Inline>
+                <ProgressBar
+                  value={progressValue(r.requiredOk, r.requiredTotal)}
+                  appearance={lz.label === 'Ready' ? 'success' : 'default'}
+                  ariaLabel={`${nameOf(fid)} readiness`}
+                />
+                <Inline spread="space-between" alignBlock="center" shouldWrap>
+                  <Badge appearance={lz.label === 'Ready' ? 'added' : 'primary'}>
+                    {formatReadiness(r.requiredOk, r.requiredTotal)}
+                  </Badge>
+                  <Inline space="space.100" alignBlock="center">
+                    {isBuilding ? <Spinner size="small" label="Building" /> : null}
+                    <Button
+                      appearance={report ? 'default' : 'primary'}
+                      isDisabled={isBuilding || !spaceId}
+                      onClick={() => void build(fid)}
+                    >
+                      {isBuilding ? 'Building…' : buildLabel(!!report)}
+                    </Button>
+                  </Inline>
+                </Inline>
+                {report ? (
+                  <Inline space="space.100" alignBlock="center">
+                    <Link href={report.url} openNewTab>
+                      Open report
+                    </Link>
+                    <Text size="small" color="color.text.subtlest">
+                      {builtAtText(report.builtAt, now)}
+                    </Text>
+                  </Inline>
+                ) : null}
+              </Stack>
+            </Box>
+          );
+        })}
+      </Stack>
+
+      <Stack space="space.100">
+        <Heading size="small" as="h3">
+          {gapsHeading(gaps.length)}
+        </Heading>
+        {gaps.length === 0 ? (
+          <Text color="color.text.subtle">Every required number has Jira work behind it. Nice.</Text>
+        ) : (
+          gaps.map((g) => {
+            const task = made[g.metricId]?.key ?? g.gapTaskKey;
+            const url = made[g.metricId]?.url ?? (g.gapTaskKey ? `/browse/${g.gapTaskKey}` : '');
+            return (
+              <Box key={g.metricId} xcss={softCard}>
+                <Stack space="space.100">
+                  <Stack space="space.025">
+                    <Text weight="bold">{g.label}</Text>
+                    <Text size="small" color="color.text.subtle">
+                      {g.reason}
+                    </Text>
+                    <Text size="small" color="color.text.subtlest">
+                      {neededFor(g.funderIds.map(nameOf))}
+                    </Text>
+                  </Stack>
+                  {task ? (
+                    <Inline space="space.100" alignBlock="center">
+                      <Lozenge appearance="inprogress">Task open</Lozenge>
+                      <Link href={url} openNewTab>
+                        {task}
+                      </Link>
+                    </Inline>
+                  ) : (
+                    <Inline space="space.100" alignBlock="center" shouldWrap>
+                      {g.ownerAccountId ? <User accountId={g.ownerAccountId} /> : null}
+                      <Button
+                        isDisabled={asking === g.metricId}
+                        onClick={() => void askToLog(g.funderIds[0] as string, g.metricId)}
+                      >
+                        {askLabel(g.ownerName, !!g.ownerAccountId)}
+                      </Button>
+                      {asking === g.metricId ? <Spinner size="small" label="Creating the task" /> : null}
+                    </Inline>
+                  )}
+                </Stack>
+              </Box>
+            );
+          })
+        )}
+      </Stack>
+    </Stack>
+  );
+};
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>,
+);
