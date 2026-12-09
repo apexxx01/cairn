@@ -72,7 +72,11 @@ async function writeEpicRecord(epicKey: string, patch: (r: EpicRecord) => EpicRe
 export async function getGrant(epicKey: string): Promise<GrantConfig | null> {
   const rec = await readEpicRecord(epicKey);
   if (rec?.grant) return rec.grant;
-  return (await kvs.get<GrantConfig>(grantKey(epicKey))) ?? null;
+  const cached = (await kvs.get<GrantConfig>(grantKey(epicKey))) ?? null;
+  // Saved before the property mirror existed (or the property write failed): mirror it now, so the Confluence
+  // side and Rovo-from-Confluence can find it too.
+  if (cached) await writeEpicRecord(epicKey, (r) => ({ ...r, grant: cached }));
+  return cached;
 }
 
 export async function saveGrant(grant: GrantConfig): Promise<void> {

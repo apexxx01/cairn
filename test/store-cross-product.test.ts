@@ -59,6 +59,12 @@ describe('cross-product storage', () => {
     expect(await getGrant('RBC-1')).toEqual(grant);
   });
 
+  it('a grant that only exists in KVS (saved before the mirror) is mirrored to the property on first read', async () => {
+    kv.data.set('grant:RBC-1', grant);
+    expect(await getGrant('RBC-1')).toEqual(grant);
+    expect(prop.issue.get('RBC-1')).toMatchObject({ grant });
+  });
+
   it('the property wins over a stale KVS copy', async () => {
     kv.data.set('grant:RBC-1', { ...grant, programmeName: 'Old' });
     prop.issue.set('RBC-1', { grant });
