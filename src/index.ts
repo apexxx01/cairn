@@ -47,11 +47,15 @@ export function toErrorBody(e: unknown): ApiErrorBody {
 
 type Handler = (req: Req) => Promise<Record<string, unknown>>;
 
-function wrap(fn: Handler): (req: Req) => Promise<Record<string, unknown>> {
+function wrap(fn: Handler, name = 'handler'): (req: Req) => Promise<Record<string, unknown>> {
   return async (req) => {
+    const t0 = Date.now();
     try {
-      return { ok: true, ...(await fn(req ?? {})) };
+      const out = { ok: true, ...(await fn(req ?? {})) };
+      console.log('cairn.timing', JSON.stringify({ fn: name, ms: Date.now() - t0, ok: true }));
+      return out;
     } catch (e) {
+      console.log('cairn.timing', JSON.stringify({ fn: name, ms: Date.now() - t0, ok: false }));
       return { ok: false, error: toErrorBody(e) };
     }
   };
@@ -146,7 +150,7 @@ export const handlers: Record<string, Handler> = {
 
 const definitions = new Resolver();
 for (const [name, fn] of Object.entries(handlers)) {
-  definitions.define(name, wrap(fn) as never);
+  definitions.define(name, wrap(fn, name) as never);
 }
 
 export const resolver = definitions.getDefinitions();

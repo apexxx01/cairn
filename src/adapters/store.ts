@@ -33,67 +33,86 @@ const GRANTS_INDEX_KEY = 'grants:index';
 export const GRANTS_INDEX_MAX = 50;
 
 // ---------------------------------------------------------------------------
-// Why grants, report links and page bindings live in TWO places.
+// Why grants and report links live in TWO places.
 //
 // Forge's key-value storage is isolated per product installation: what the Jira panel saves, the Confluence
-// byline (Report CI) and a Rovo action run from Confluence can't see. Verified on a real site. So the source of
-// truth is something both installations can read through the product APIs:
-//   - the epic's issue property `cairn.epic` ({ grant, links }), and
-//   - the report page's property `cairn-binding` ({ epicKey, funderId }).
-// KVS stays as a fast cache and as the fallback when the user can't edit the epic.
+// byline (Report CI) and a Rovo action run from Confluence can't see. Verified on a real site. So the shared
+// copy is something both installations can read through the product APIs: Jira issue properties on the epic
+// (`cairn.grant`, and one `cairn.link.<funderId>` per funder, so a save is a single PUT and two saves never
+// overwrite each other), plus a page property for the page binding. KVS stays as the fast local copy and as
+// the fallback when the user can't edit the epic.
+//
+// Both copies carry the time they were written. A read returns the newer one, and if the shared copy is the
+// stale one it is brought up to date, so a failed property write can never leave a stale value winning.
 // ---------------------------------------------------------------------------
 
-const EPIC_PROP = 'cairn.epic';
+const GRANT_PROP = 'cairn.grant';
+const linkProp = (funderId: string) => `cairn.link.${funderId}`;
 const PAGE_PROP = 'cairn-binding';
 
-interface EpicRecord {
-  grant?: GrantConfig;
-  links?: Record<string, ReportLink>;
+interface Stamped<T> {
+  cairnAt: number;
+  value: T;
 }
 
-async function readEpicRecord(epicKey: string): Promise<EpicRecord | null> {
+const isStamped = <T>(v: unknown): v is Stamped<T> =>
+  !!v && typeof v === 'object' && typeof (v as Stamped<T>).cairnAt === 'number' && 'value' in (v as object);
+
+/** Reads a value written either stamped (current) or bare (written by an earlier version: oldest possible). */
+function unstamp<T>(v: unknown): Stamped<T> | null {
+  if (v === null || v === undefined) return null;
+  return isStamped<T>(v) ? v : { cairnAt: 0, value: v as T };
+}
+
+async function readProp<T>(epicKey: string, prop: string): Promise<Stamped<T> | null> {
   try {
-    const v = await getIssueProperty<EpicRecord>(epicKey, EPIC_PROP);
-    return v && typeof v === 'object' ? v : null;
+    return unstamp<T>(await getIssueProperty<unknown>(epicKey, prop));
   } catch {
     return null; // can't read it (no permission, or Jira hiccup): the KVS copy is the fallback
   }
 }
 
-async function writeEpicRecord(epicKey: string, patch: (r: EpicRecord) => EpicRecord): Promise<void> {
+async function writeProp<T>(epicKey: string, prop: string, rec: Stamped<T>): Promise<void> {
   try {
-    const cur = (await readEpicRecord(epicKey)) ?? {};
-    await setIssueProperty(epicKey, EPIC_PROP, patch(cur));
+    await setIssueProperty(epicKey, prop, rec);
   } catch (e) {
-    console.warn('cairn: could not mirror to the epic property', epicKey, e instanceof Error ? e.message : String(e));
+    console.warn('cairn: could not write the shared copy', epicKey, prop, e instanceof Error ? e.message : String(e));
   }
 }
 
+/** Read both copies, return the newer, and freshen whichever side is behind (best effort). */
+async function readNewest<T>(epicKey: string, prop: string, kvKey: string): Promise<T | null> {
+  const [shared, local] = await Promise.all([readProp<T>(epicKey, prop), kvs.get<unknown>(kvKey).then((v) => unstamp<T>(v))]);
+  if (!shared && !local) return null;
+  if (shared && (!local || shared.cairnAt >= local.cairnAt)) {
+    if (!local || shared.cairnAt > local.cairnAt) await kvs.set(kvKey, shared);
+    return shared.value;
+  }
+  const winner = local as Stamped<T>;
+  if (!shared || shared.cairnAt < winner.cairnAt) await writeProp(epicKey, prop, winner);
+  return winner.value;
+}
+
+async function writeBoth<T>(epicKey: string, prop: string, kvKey: string, value: T): Promise<void> {
+  const rec: Stamped<T> = { cairnAt: Date.now(), value };
+  await kvs.set(kvKey, rec);
+  await writeProp(epicKey, prop, rec);
+}
+
 export async function getGrant(epicKey: string): Promise<GrantConfig | null> {
-  const rec = await readEpicRecord(epicKey);
-  if (rec?.grant) return rec.grant;
-  const cached = (await kvs.get<GrantConfig>(grantKey(epicKey))) ?? null;
-  // Saved before the property mirror existed (or the property write failed): mirror it now, so the Confluence
-  // side and Rovo-from-Confluence can find it too.
-  if (cached) await writeEpicRecord(epicKey, (r) => ({ ...r, grant: cached }));
-  return cached;
+  return readNewest<GrantConfig>(epicKey, GRANT_PROP, grantKey(epicKey));
 }
 
 export async function saveGrant(grant: GrantConfig): Promise<void> {
-  await kvs.set(grantKey(grant.epicKey), grant);
-  await writeEpicRecord(grant.epicKey, (r) => ({ ...r, grant }));
+  await writeBoth(grant.epicKey, GRANT_PROP, grantKey(grant.epicKey), grant);
 }
 
 export async function getReportLink(epicKey: string, funderId: string): Promise<ReportLink | null> {
-  const rec = await readEpicRecord(epicKey);
-  const fromProp = rec?.links?.[funderId];
-  if (fromProp) return fromProp;
-  return (await kvs.get<ReportLink>(linkKey(epicKey, funderId))) ?? null;
+  return readNewest<ReportLink>(epicKey, linkProp(funderId), linkKey(epicKey, funderId));
 }
 
 export async function saveReportLink(epicKey: string, funderId: string, link: ReportLink): Promise<void> {
-  await kvs.set(linkKey(epicKey, funderId), link);
-  await writeEpicRecord(epicKey, (r) => ({ ...r, links: { ...(r.links ?? {}), [funderId]: link } }));
+  await writeBoth(epicKey, linkProp(funderId), linkKey(epicKey, funderId), link);
 }
 
 export async function getPageBinding(pageId: string): Promise<PageBinding | null> {
