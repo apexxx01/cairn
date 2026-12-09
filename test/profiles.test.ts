@@ -205,9 +205,11 @@ describe('sample programme', () => {
     }
   });
 
-  it('samplePeriod is grantToDate starting the day before today (month boundary safe)', () => {
-    expect(samplePeriod('2026-12-10')).toEqual({ kind: 'grantToDate', start: '2026-12-09' });
-    expect(samplePeriod('2026-12-01')).toEqual({ kind: 'grantToDate', start: '2026-11-30' });
-    expect(samplePeriod('2027-01-01')).toEqual({ kind: 'grantToDate', start: '2026-12-31' });
+  it('samplePeriod is grantToDate from the first day of the current quarter (so "now" is always inside it)', () => {
+    expect(samplePeriod('2026-12-10')).toEqual({ kind: 'grantToDate', start: '2026-10-01' });
+    expect(samplePeriod('2026-10-01')).toEqual({ kind: 'grantToDate', start: '2026-10-01' });
+    expect(samplePeriod('2027-01-01')).toEqual({ kind: 'grantToDate', start: '2027-01-01' });
+    expect(samplePeriod('2026-06-30')).toEqual({ kind: 'grantToDate', start: '2026-04-01' });
   });
+
 });

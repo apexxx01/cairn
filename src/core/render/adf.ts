@@ -59,7 +59,18 @@ export function formatNumber(value: number): string {
 export function valueText(value: number, unit: string | null): string {
   const n = formatNumber(value);
   if (!unit) return n;
-  return unit === '%' ? `${n}%` : `${n} ${unit}`;
+  return unit === '%' ? `${n}%` : `${n} ${value === 1 ? singularUnit(unit) : unit}`;
+}
+
+const IRREGULAR_SINGULAR: Record<string, string> = { children: 'child', people: 'person' };
+
+/** "volunteers" -> "volunteer", "book drops" -> "book drop", "children" -> "child": so a count of 1 reads right. */
+export function singularUnit(unit: string): string {
+  const words = unit.split(' ');
+  const last = words.pop() as string;
+  const irregular = IRREGULAR_SINGULAR[last.toLowerCase()];
+  const one = irregular ?? (/s$/i.test(last) && !/ss$/i.test(last) ? last.slice(0, -1) : last);
+  return [...words, one].join(' ');
 }
 
 // ---------------------------------------------------------------------------

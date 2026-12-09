@@ -504,7 +504,7 @@ describe('grants index and getHome', () => {
 
   it('setupSampleGrant marks the entry as the sample and uses the site-local date it was given', async () => {
     const r = await service.setupSampleGrant(EPIC, '2026-12-09');
-    expect(r.grant.period).toEqual({ kind: 'grantToDate', start: '2026-12-08' });
+    expect(r.grant.period).toEqual({ kind: 'grantToDate', start: '2026-10-01' });
     expect((db.kv.get('grants:index') as Array<{ sample: boolean }>)[0]!.sample).toBe(true);
   });
 

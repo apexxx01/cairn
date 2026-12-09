@@ -217,7 +217,10 @@ export const SAMPLE_GAP_FILL: SampleTask[] = [
  * safe across timezone boundaries.
  */
 export function samplePeriod(todayIso: string): PeriodSpec {
-  const [y, mo, d] = todayIso.split('-').map(Number) as [number, number, number];
-  const start = new Date(Date.UTC(y, mo - 1, d - 1)).toISOString().slice(0, 10);
+  const [y, mo] = todayIso.split('-').map(Number) as [number, number, number];
+  // Jira can't backdate, so every sample item is dated "now". The first day of the current calendar quarter
+  // always contains it, however the site's clock and timezone fall, and reads like a real reporting period.
+  const qStartMonth = Math.floor((mo - 1) / 3) * 3;
+  const start = new Date(Date.UTC(y, qStartMonth, 1)).toISOString().slice(0, 10);
   return { kind: 'grantToDate', start };
 }

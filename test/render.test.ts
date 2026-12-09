@@ -95,6 +95,10 @@ describe('formatting helpers', () => {
     expect(formatNumber(0)).toBe('0');
     expect(valueText(12.5, '%')).toBe('12.5%');
     expect(valueText(86, 'sessions')).toBe('86 sessions');
+    expect(valueText(1, 'volunteers')).toBe('1 volunteer');
+    expect(valueText(1, 'book drops')).toBe('1 book drop');
+    expect(valueText(1, 'children')).toBe('1 child');
+    expect(valueText(0, 'children')).toBe('0 children');
   });
   it('appends the metric param correctly', () => {
     expect(withMetricParam('https://a/b', 'm')).toBe(`https://a/b?${CAIRN_METRIC_PARAM}=m`);
