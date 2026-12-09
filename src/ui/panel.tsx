@@ -238,6 +238,7 @@ const App = () => {
   const [lastSpace, setLastSpace] = useIssueProperty<string>('cairn.lastSpaceId', '');
   const [building, setBuilding] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  const [filling, setFilling] = useState(false);
   const [made, setMade] = useState<Record<string, { key: string; url: string }>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; linkText?: string } | null>(null);
   const [actionError, setActionError] = useState<{ error: ApiError; retry: () => void } | null>(null);
@@ -315,6 +316,18 @@ const App = () => {
     setAsking(null);
     if (!res.ok) return setActionError({ error: res.error, retry: () => void askToLog(funderId, metricId) });
     setMade((m) => ({ ...m, [metricId]: { key: res.key, url: res.url } }));
+  };
+
+  // Sample programme only: stand in for Amara so the red line can turn green without leaving the page.
+  const fillGap = async () => {
+    setFilling(true);
+    setActionError(null);
+    const res = await call<{ created: number }>('fillSampleGap', { epicKey });
+    setFilling(false);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void fillGap() });
+    setMade({});
+    setNotice({ text: 'The sample reading assessments are logged in Jira. Build the report again to see that line turn green.' });
+    await load();
   };
 
   // ---- render ------------------------------------------------------------
@@ -524,6 +537,14 @@ const App = () => {
                       {asking === g.metricId ? <Spinner size="small" label="Creating the task" /> : null}
                     </Inline>
                   )}
+                  {state.isSample ? (
+                    <Inline space="space.100" alignBlock="center" shouldWrap>
+                      <Button appearance="subtle" isDisabled={filling} onClick={() => void fillGap()}>
+                        Sample only: log the assessments as Amara
+                      </Button>
+                      {filling ? <Spinner size="small" label="Logging the sample assessments" /> : null}
+                    </Inline>
+                  ) : null}
                 </Stack>
               </Box>
             );
