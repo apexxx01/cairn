@@ -29,5 +29,8 @@
     "fast-check": "^3.23.0",
     "typescript": "^5.6.0",
     "vitest": "^2.1.0"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }
