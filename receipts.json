@@ -10,7 +10,9 @@
       "9c804fe": "2026-12-09T16:49:16Z",
       "5ff652a": "2026-12-09T16:58:09Z",
       "7845a12": "2026-12-09T17:08:17Z",
-      "ea3bda6": "2026-12-09T17:14:47Z"
+      "ea3bda6": "2026-12-09T17:14:47Z",
+      "b2031ca": "2026-12-09T17:32:42Z",
+      "fb04eed": "2026-12-09T17:40:33Z"
     },
     "commitAttribution": "Each measurement is assigned to the commit that was deployed when its log line was written (log timestamp compared with the deploy times above, from `forge deploy list`)."
   },
@@ -216,5 +218,109 @@
     "Rovo unavailable",
     "Real-user timing in a browser (only server-side resolver time is recorded)"
   ],
-  "evidenceProvenance": "Images 01-10 were captured on earlier commits against sample projects that have since been deleted. They are being replaced by a clean replay on HEAD; until then treat them as history, not as the G1 set."
+  "evidenceProvenance": "Images 01-10 in G1/ were captured on earlier commits against sample projects that have since been deleted; they are history. The G1 set is ../council/G1-head/, every file name starts with the commit that was deployed when it was taken.",
+  "g1HeadReplay": {
+    "site": "RBC6 sample programme on one-atlas-onjz (development env)",
+    "steps": [
+      {
+        "n": 1,
+        "what": "Build the Community Foundation report from the Jira panel",
+        "commit": "ea3bda6",
+        "result": "ok",
+        "image": "ea3bda6-01-build-report-community-foundation.jpg"
+      },
+      {
+        "n": 2,
+        "what": "Report shows 214 children, linked; reading-level line is red MISSING",
+        "commit": "ea3bda6",
+        "result": "ok",
+        "images": [
+          "ea3bda6-02a-report-214-children-linked.jpg",
+          "ea3bda6-02b-report-red-missing-reading-level.jpg"
+        ],
+        "note": "Page title carries ' (2)' because a page from the deleted RBC5 sample already held the plain title; this is the designed clash handling."
+      },
+      {
+        "n": 3,
+        "what": "One-click Jira task for the missing line (RBC6-60)",
+        "commit": "ea3bda6",
+        "result": "ok",
+        "image": "ea3bda6-03-one-click-task-RBC6-60.jpg"
+      },
+      {
+        "n": 4,
+        "what": "Sample-only button logs the assessments",
+        "commit": "ea3bda6",
+        "result": "ok",
+        "image": "ea3bda6-04-sample-fill-logged.jpg"
+      },
+      {
+        "n": 5,
+        "what": "Line turns green: 'Nothing missing'",
+        "commit": "ea3bda6",
+        "result": "ok",
+        "image": "ea3bda6-05-gap-closed-nothing-missing.jpg"
+      },
+      {
+        "n": 6,
+        "what": "Rebuild (Refresh) the report",
+        "result": "first try FAILED on ea3bda6 (Confluence 400 'A page with this title already exists'); fixed in b2031ca; second try ok",
+        "images": [
+          "ea3bda6-06a-BUG-refresh-title-clash-400.jpg",
+          "b2031ca-06b-refresh-ok-after-title-fix.jpg"
+        ]
+      },
+      {
+        "n": 7,
+        "what": "Report CI on the rebuilt page",
+        "commit": "b2031ca",
+        "result": "All 8 numbers match Jira",
+        "image": "b2031ca-07-report-ci-pass-8-of-8.jpg"
+      },
+      {
+        "n": 8,
+        "what": "Real Confluence editor edit, then Report CI",
+        "commit": "b2031ca",
+        "result": "fails and names the measure: page says '214250children', Jira says 214; 7 other numbers match",
+        "image": "b2031ca-09-report-ci-fail-real-editor-typo-214250.jpg",
+        "note": "The intended edit was 214 to 250; the double-click did not select the 214 and the typed 250 landed beside it. Left as recorded because it is a realistic typo. The clean 250 case is in G1/07b."
+      },
+      {
+        "n": 9,
+        "what": "Rovo (Cairn agent) in Jira: 'What's missing?'",
+        "commit": "b2031ca",
+        "result": "Answers that Jira has all the data for Community Foundation, City Council and Progress summary",
+        "image": "b2031ca-10-rovo-jira-whats-missing.jpg"
+      },
+      {
+        "n": 10,
+        "what": "Rovo in Confluence chat: 'Build the City Council report for RBC6-1'",
+        "result": "first try FAILED on ea3bda6/b2031ca ('a Confluence space hasn't been chosen'): the remembered default space is in Forge storage, which is per product installation. Fixed in fb04eed (use the space of the epic's other reports); second try built the report and replied with figures and evidence links (4 schools, 1 volunteer mobilised, 3 trained, 214 children). The report link then showed in the Jira panel.",
+        "images": [
+          "ea3bda6-11a-BUG-rovo-confluence-no-space-chosen.jpg",
+          "fb04eed-11b-rovo-confluence-built-city-council-report.jpg"
+        ]
+      },
+      {
+        "n": 11,
+        "what": "'Work not counted in any measure (19)' expanded",
+        "commit": "ea3bda6",
+        "result": "lists 19 issue keys, no titles",
+        "images": [
+          "ea3bda6-12a-work-not-counted-header.jpg",
+          "ea3bda6-12b-work-not-counted-expanded.jpg"
+        ]
+      }
+    ]
+  },
+  "panelVisibility": {
+    "finding": "jira:issuePanel is hidden behind the app-actions icon on every issue until opened.",
+    "fix": "A Jira admin opens the panel's ... menu and chooses 'Show for all work items' (Jira docs: only admins see this option).",
+    "verified": "After choosing it on the demo site, a brand-new epic showed the Cairn panel with no click, and a plain Task did not (Epic-only display condition holds).",
+    "images": [
+      "ea3bda6-00-panel-shows-on-new-epic-after-admin-toggle.jpg",
+      "ea3bda6-00b-admin-menu-show-for-all-work-items.jpg"
+    ],
+    "stillToDo": "JUDGES.md and the Apps page must tell a judge installing on their own site to do this once."
+  }
 }
