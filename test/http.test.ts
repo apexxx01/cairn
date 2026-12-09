@@ -57,6 +57,32 @@ describe('http wrapper', () => {
     expect(h.requestJira).toHaveBeenCalledTimes(2);
   });
 
+  it('the background worker waits out a longer run of 429s than an interactive call', async () => {
+    const throttled = () => res(429, '', { 'retry-after': '0' });
+    h.requestJira.mockResolvedValue(throttled());
+    await expect(jira('/x')).rejects.toMatchObject({ code: 'rate_limited' });
+    expect(h.requestJira).toHaveBeenCalledTimes(3); // 1 try + 2 retries
+    h.requestJira.mockReset();
+    h.requestJira
+      .mockResolvedValueOnce(throttled())
+      .mockResolvedValueOnce(throttled())
+      .mockResolvedValueOnce(throttled())
+      .mockResolvedValueOnce(throttled())
+      .mockResolvedValueOnce(res(200, { v: 2 }));
+    expect(await runAsApp(() => jira('/x'))).toEqual({ v: 2 });
+    expect(h.requestJira).toHaveBeenCalledTimes(5);
+  });
+
+  it('names the route and the actor when Atlassian asks for authentication', async () => {
+    const e = new Error('Authentication Required');
+    e.name = 'NeedsAuthenticationError';
+    h.requestJira.mockRejectedValue(e);
+    const err = await jira('/rest/api/3/screens/1/tabs').catch((x) => x);
+    expect(err).toMatchObject({ code: 'unauthorized', status: 401 });
+    expect(err.message).toContain('/rest/api/3/screens/1/tabs');
+    expect(err.message).toContain('as user');
+  });
+
   it('maps 404 and surfaces Jira error messages', async () => {
     h.requestJira.mockResolvedValue(res(400, { errorMessages: [], errors: { customfield_1: 'not on screen' } }));
     const err = await jira('/x').catch((e) => e);

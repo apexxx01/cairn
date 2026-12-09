@@ -515,6 +515,13 @@ export async function findProjectByName(name: string): Promise<ProjectLite | nul
   return hit ? toProjectLite(hit) : null;
 }
 
+/** The first visible project whose name matches `re` (searching Jira for `query` first), or null. */
+export async function findProjectByNamePattern(query: string, re: RegExp): Promise<ProjectLite | null> {
+  const r = await jira<{ values?: any[] }>(route`/rest/api/3/project/search?query=${query}&maxResults=50`);
+  const hit = (r?.values ?? []).find((p) => re.test(String(p.name ?? '').trim()));
+  return hit ? toProjectLite(hit) : null;
+}
+
 /** The project with this key, or null if there is none (or it isn't visible to the caller). */
 export async function getProjectByKey(projectKey: string): Promise<ProjectLite | null> {
   const key = assertProjectKey(projectKey);

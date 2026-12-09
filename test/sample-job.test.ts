@@ -49,6 +49,7 @@ const j = vi.hoisted(() => ({
   listCreatableProjects: vi.fn(),
   listSampleItems: vi.fn(),
   findProjectByName: vi.fn(),
+  findProjectByNamePattern: vi.fn(),
   getProjectByKey: vi.fn(),
   createProject: vi.fn(),
   addFieldToProjectScreens: vi.fn(),
@@ -72,6 +73,7 @@ vi.mock('../src/adapters/jira', () => ({
   listCreatableProjects: j.listCreatableProjects,
   listSampleItems: j.listSampleItems,
   findProjectByName: j.findProjectByName,
+  findProjectByNamePattern: j.findProjectByNamePattern,
   getProjectByKey: j.getProjectByKey,
   createProject: j.createProject,
   addFieldToProjectScreens: j.addFieldToProjectScreens,
@@ -173,6 +175,7 @@ beforeEach(() => {
   j.getIssueBrief.mockImplementation(async (key: string) => (db.issues.has(key) ? { key, statusCategory: 'new' } : null));
   j.getProjectByKey.mockImplementation(async (key: string) => db.projects.get(key) ?? null);
   j.findProjectByName.mockImplementation(async (name: string) => [...db.projects.values()].find((p) => p.name === name) ?? null);
+  j.findProjectByNamePattern.mockImplementation(async (_q: string, re: RegExp) => [...db.projects.values()].find((p) => re.test(p.name)) ?? null);
   j.createProject.mockImplementation(async (i: { key: string; name: string }) => {
     const p = { id: String(db.projects.size + 100), key: i.key, name: i.name, teamManaged: false };
     db.projects.set(i.key, p);
@@ -488,6 +491,19 @@ describe('startSample', () => {
     expect(db.kv.get('sample:current')).toBe(r.jobId);
     expect(jobOf(r.jobId)).toMatchObject({ status: 'queued', projectKey: 'RBC', projectCreated: true, usedFallback: false, created: 0, total: 57, accountId: 'acct-me', today: '2026-12-09' });
     expect(r.job).not.toHaveProperty('accountId');
+  });
+
+  it('uses a numbered project name when Jira still reserves the plain one (a trashed sample), instead of failing', async () => {
+    const taken = new Set([SAMPLE_PROJECT_NAME]);
+    const make = j.createProject.getMockImplementation()!;
+    j.createProject.mockImplementation(async (i: { key: string; name: string }) => {
+      if (taken.has(i.name)) throw new CairnError('bad_request', 400, 'Jira POST /rest/api/3/project -> 400: projectName: A project with that name already exists.', 'x');
+      return make(i);
+    });
+    const r = await sampleJob.startSample({}, fakeClock, { enqueue });
+    expect(r.reused).toBe(false);
+    expect(jobOf(r.jobId)).toMatchObject({ projectKey: 'RBC', projectName: 'Reading Buddies (Cairn sample 2)' });
+    expect(j.createProject.mock.calls.map((c) => c[0].key)).toEqual(['RBC', 'RBC']); // the key was not burned on a name clash
   });
 
   it('a second click returns the same job without a second project or a second push', async () => {

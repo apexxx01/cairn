@@ -19,7 +19,7 @@ import {
   createTask,
   ensureParticipantsField,
   findEpicByLabel,
-  findProjectByName,
+  findProjectByNamePattern,
   getIssueBrief,
   getProjectByKey,
   listSampleItems,
@@ -50,6 +50,7 @@ import {
 import { pool, setupSampleGrant, siteClock } from './service';
 
 const CONCURRENCY = 3;
+const SAMPLE_NAME_RE = /^Reading Buddies \(Cairn sample( \d+)?\)$/i;
 const MAX_CONSECUTIVE_FAILURES = 5;
 /** A running job whose heartbeat is this fresh belongs to a live invocation: a duplicate push does nothing. */
 export const DUPLICATE_WINDOW_MS = 20_000;
@@ -89,9 +90,13 @@ export interface Provision {
 }
 
 /** Make the dedicated project: first free key from RBC, RBC2, ...; first template this site supports. */
-async function createDedicatedProject(accountId: string): Promise<{ key: string }> {
+async function createDedicatedProject(accountId: string): Promise<{ key: string; name: string }> {
   const tried = new Set<string>();
   let lastError: unknown = null;
+  // Jira keeps a deleted (trashed) project's name reserved, so a second load after "delete the sample" needs
+  // a fresh name: "... (Cairn sample)", then "... (Cairn sample 2)", and so on.
+  let nameIdx = 0;
+  const nameFor = (i: number): string => (i === 0 ? SAMPLE_PROJECT_NAME : SAMPLE_PROJECT_NAME.replace(/\)$/, ` ${i + 1})`));
   const isTaken = async (key: string): Promise<boolean> => {
     try {
       return (await getProjectByKey(key)) !== null;
@@ -108,16 +113,21 @@ async function createDedicatedProject(accountId: string): Promise<{ key: string 
       try {
         const made = await createProject({
           key,
-          name: SAMPLE_PROJECT_NAME,
+          name: nameFor(nameIdx),
           description: 'SAMPLE DATA created by Cairn so you can try it without touching your own projects. Delete this project whenever you like; nothing else depends on it.',
           projectTypeKey: tpl.projectTypeKey,
           projectTemplateKey: tpl.projectTemplateKey,
           leadAccountId: accountId,
         });
-        return { key: made.key };
+        return { key: made.key, name: nameFor(nameIdx) };
       } catch (e) {
         lastError = e;
         if (isCairnError(e) && (e.code === 'forbidden' || e.code === 'unauthorized')) throw e;
+        if (isCairnError(e) && e.code === 'bad_request' && /projectName|name already exists|with that name/i.test(e.message) && nameIdx < 8) {
+          nameIdx++; // the name is reserved (often by a trashed sample): try the next numbered name
+          attempt--; // and don't spend a key attempt on it
+          continue;
+        }
         if (isCairnError(e) && e.code === 'bad_request' && /project ?key|already in use|uses this project key/i.test(e.message)) {
           tried.add(key); // someone has this key (maybe a project we can't see): next one
           continue;
@@ -141,13 +151,14 @@ export async function provisionSampleProject(o: { accountId: string; fallbackPro
 
   const fallback = o.fallbackProjectKey ? assertProjectKey(o.fallbackProjectKey) : null;
   try {
-    const existing = await findProjectByName(SAMPLE_PROJECT_NAME);
+    const existing = await findProjectByNamePattern('Cairn sample', SAMPLE_NAME_RE);
     if (existing) {
       projectKey = existing.key;
       projectName = existing.name;
     } else {
-      projectKey = (await createDedicatedProject(o.accountId)).key;
-      projectName = SAMPLE_PROJECT_NAME;
+      const made = await createDedicatedProject(o.accountId);
+      projectKey = made.key;
+      projectName = made.name;
       projectCreated = true;
     }
   } catch (e) {

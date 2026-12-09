@@ -150,8 +150,9 @@ async function send<T>(product: Product, path: Route | string, init: HttpInit, r
 
     const patient = actorScope.getStore() === 'app';
     if (res.status === 429 && attempt < (patient ? APP_MAX_RETRIES : MAX_RETRIES)) {
-      const ra = Number(res.headers.get('retry-after'));
-      const base = Number.isFinite(ra) && ra > 0 ? ra * 1000 : patient ? 1000 * 2 ** attempt : 500 * (attempt + 1);
+      const raw = res.headers.get('retry-after');
+      const ra = raw === null || raw.trim() === '' ? NaN : Number(raw);
+      const base = Number.isFinite(ra) && ra >= 0 ? ra * 1000 : patient ? 1000 * 2 ** attempt : 500 * (attempt + 1);
       const jitter = patient ? Math.floor(Math.random() * 500) : 0;
       await sleep(Math.min(patient ? APP_MAX_WAIT_MS : MAX_WAIT_MS, base) + jitter);
       continue;
