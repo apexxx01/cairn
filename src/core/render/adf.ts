@@ -1,0 +1,244 @@
+import { CAIRN_METRIC_PARAM } from '../contracts';
+import type { MetricResult, ReportModel, ReportRow } from '../contracts';
+import { rowLabel } from './model';
+
+export interface AdfMark {
+  type: 'link' | 'strong' | 'em' | 'textColor';
+  attrs?: Record<string, unknown>;
+}
+export interface AdfNode {
+  type: string;
+  attrs?: Record<string, unknown>;
+  content?: AdfNode[];
+  text?: string;
+  marks?: AdfMark[];
+}
+export interface AdfDoc {
+  type: 'doc';
+  version: 1;
+  content: AdfNode[];
+}
+
+// ---------------------------------------------------------------------------
+// Number formatting (lossless within CI tolerance, tidy for humans)
+// ---------------------------------------------------------------------------
+
+function groupThousands(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+/** 1204 -> "1,204"; 12.5 -> "12.5"; never loses more than 1e-9 relative precision. */
+export function formatNumber(value: number): string {
+  if (!Number.isFinite(value)) return String(value);
+  const neg = value < 0;
+  const abs = Math.abs(value);
+  let body: string;
+  if (Number.isInteger(abs)) {
+    body = groupThousands(BigInt(abs).toString());
+  } else {
+    let fixed: string | null = null;
+    for (let d = 1; d <= 6; d++) {
+      const s = abs.toFixed(d);
+      if (Math.abs(Number(s) - abs) <= 1e-9 * abs) {
+        fixed = s;
+        break;
+      }
+    }
+    if (fixed === null) {
+      const s = String(abs);
+      fixed = s.includes('e') ? abs.toFixed(20).replace(/0+$/, '') : s;
+    }
+    const [i = '0', f] = fixed.split('.');
+    body = f !== undefined && f !== '' ? `${groupThousands(i)}.${f.replace(/0+$/, '') || '0'}` : groupThousands(i);
+    if (body.endsWith('.0')) body = body.slice(0, -2);
+  }
+  return neg ? `-${body}` : body;
+}
+
+/** The visible text of an ok value cell: "1,204 children", "12.5%". */
+export function valueText(value: number, unit: string | null): string {
+  const n = formatNumber(value);
+  if (!unit) return n;
+  return unit === '%' ? `${n}%` : `${n} ${unit}`;
+}
+
+// ---------------------------------------------------------------------------
+// Link helpers
+// ---------------------------------------------------------------------------
+
+/** Append `cairnMetric=<id>` to a URL, before any #fragment, using ? or & as needed. */
+export function withMetricParam(url: string, metricId: string): string {
+  const hashAt = url.indexOf('#');
+  const base = hashAt === -1 ? url : url.slice(0, hashAt);
+  const hash = hashAt === -1 ? '' : url.slice(hashAt);
+  const sep = base.includes('?') ? (/[?&]$/.test(base) ? '' : '&') : '?';
+  return `${base}${sep}${CAIRN_METRIC_PARAM}=${encodeURIComponent(metricId)}${hash}`;
+}
+
+function trimSlash(s: string): string {
+  return s.replace(/\/+$/, '');
+}
+
+const text = (t: string, marks?: AdfMark[]): AdfNode => {
+  const node: AdfNode = { type: 'text', text: t.length > 0 ? t : ' ' };
+  if (marks && marks.length > 0) node.marks = marks;
+  return node;
+};
+const link = (href: string): AdfMark => ({ type: 'link', attrs: { href } });
+const para = (...content: AdfNode[]): AdfNode =>
+  content.length > 0 ? { type: 'paragraph', content } : { type: 'paragraph' };
+
+const MISSING_REASON: Record<string, string> = {
+  noData: 'No data in Jira yet',
+  unmapped: 'Not measured yet',
+  noValue: 'Needs a value',
+};
+
+// ---------------------------------------------------------------------------
+// Renderer
+// ---------------------------------------------------------------------------
+
+export function toAdf(model: ReportModel, opts: { siteBaseUrl: string }): AdfDoc {
+  const site = trimSlash(opts.siteBaseUrl);
+  const browse = (key: string) => `${site}/browse/${encodeURIComponent(key)}`;
+  let statusSeq = 0;
+
+  const markerHref = (r: MetricResult): string =>
+    withMetricParam(r.evidence.url ?? browse(model.epicKey), r.metricId);
+
+  const evidenceCell = (r: MetricResult): AdfNode => {
+    const inline: AdfNode[] = [];
+    const note =
+      r.evidence.note ??
+      (r.status === 'ok'
+        ? r.evidence.issueKeys.length > 0
+          ? `${r.evidence.issueKeys.length}${r.evidence.truncated ? '+' : ''} Jira issues`
+          : r.evidence.jql === null
+            ? 'Entered by hand'
+            : 'Counted from Jira'
+        : 'No evidence yet');
+    inline.push(text(note));
+    if (r.evidence.url) {
+      inline.push(text(' '));
+      inline.push(text('View in Jira', [link(r.evidence.url)]));
+    }
+    return { type: 'tableCell', content: [para(...inline)] };
+  };
+
+  const rowNodes = (row: ReportRow): AdfNode => {
+    const r = row.result;
+    const label = rowLabel(row);
+    const ok = r.status === 'ok' && r.value !== null;
+    let labelCell: AdfNode;
+    let valueCell: AdfNode;
+    if (ok) {
+      labelCell = { type: 'tableCell', content: [para(text(label))] };
+      valueCell = {
+        type: 'tableCell',
+        content: [para(text(valueText(r.value as number, r.unit), [link(markerHref(r))]))],
+      };
+    } else {
+      // The label carries the marker so CI can still find a missing row.
+      labelCell = { type: 'tableCell', content: [para(text(label, [link(markerHref(r))]))] };
+      const inline: AdfNode[] = [
+        {
+          type: 'status',
+          attrs: { text: 'Missing', color: 'red', localId: `cairn-status-${++statusSeq}` },
+        },
+        text(` ${MISSING_REASON[r.reason ?? 'noValue'] ?? MISSING_REASON.noValue}`),
+      ];
+      if (r.gapTaskKey) {
+        inline.push(text(' · Task '));
+        inline.push(text(r.gapTaskKey, [link(browse(r.gapTaskKey))]));
+      }
+      valueCell = { type: 'tableCell', content: [para(...inline)] };
+    }
+    return { type: 'tableRow', content: [labelCell, valueCell, evidenceCell(r)] };
+  };
+
+  const headerRow: AdfNode = {
+    type: 'tableRow',
+    content: ['Measure', 'Value', 'Evidence'].map((h) => ({
+      type: 'tableHeader',
+      content: [para(text(h, [{ type: 'strong' }]))],
+    })),
+  };
+
+  const content: AdfNode[] = [];
+
+  // 1. Provenance panel
+  content.push({
+    type: 'panel',
+    attrs: { panelType: 'info' },
+    content: [
+      para(
+        text('Built by Cairn from '),
+        text(model.epicKey, [link(browse(model.epicKey))]),
+        text(
+          ` · ${model.period.label} · ${model.readiness.pct}% ready · generated ${model.generatedAt.slice(0, 10)}`,
+        ),
+      ),
+    ],
+  });
+
+  // 2 + 3. Sections
+  for (const section of model.sections) {
+    content.push({
+      type: 'heading',
+      attrs: { level: 2 },
+      content: [text(section.title.trim() || 'Untitled section')],
+    });
+    if (section.rows.length > 0) {
+      content.push({
+        type: 'table',
+        attrs: { isNumberColumnEnabled: false, layout: 'default' },
+        content: [headerRow, ...section.rows.map(rowNodes)],
+      });
+    }
+    for (const n of section.narratives) {
+      content.push({
+        type: 'heading',
+        attrs: { level: 3 },
+        content: [text(n.item.heading.trim() || 'Narrative')],
+      });
+      if (n.text === null) {
+        content.push(
+          para(text('Not drafted yet', [{ type: 'em' }, { type: 'textColor', attrs: { color: '#6B778C' } }])),
+        );
+      } else {
+        const paras = n.text
+          .split(/\n\s*\n/)
+          .map((p) => p.replace(/\s*\n\s*/g, ' ').trim())
+          .filter((p) => p.length > 0);
+        for (const p of paras) content.push(para(text(p)));
+      }
+    }
+  }
+
+  // 4. Honesty about messy boards
+  const u = model.unclassified;
+  if (u.count > 0) {
+    content.push({ type: 'rule' });
+    const inner: AdfNode[] = [];
+    if (u.issueKeys.length > 0) {
+      inner.push({
+        type: 'bulletList',
+        content: u.issueKeys.map((k) => ({
+          type: 'listItem',
+          content: [para(text(k, [link(browse(k))]))],
+        })),
+      });
+    }
+    if (u.truncated || u.issueKeys.length < u.count) {
+      inner.push(para(text(`Showing ${u.issueKeys.length} of ${u.count} issues.`)));
+    }
+    if (inner.length === 0) inner.push(para(text('These issues are not counted in any measure.')));
+    content.push({
+      type: 'expand',
+      attrs: { title: `Work not counted in any measure (${u.count})` },
+      content: inner,
+    });
+  }
+
+  return { type: 'doc', version: 1, content };
+}
