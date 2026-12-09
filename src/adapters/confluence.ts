@@ -104,29 +104,44 @@ export async function upsertPage(input: { spaceId: string; title: string; adf: u
   if (current?.spaceId && String(current.spaceId) !== String(spaceId)) return createPage(spaceId, title, adf);
 
   let version = Number(current?.version?.number ?? 1);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const r: any = await confluence(route`/wiki/api/v2/pages/${pageId}`, {
-        method: 'PUT',
-        json: {
-          id: pageId,
-          status: 'current',
-          title,
-          body: pageBody(adf),
-          version: { number: version + 1, message: 'Refreshed from Jira by Cairn' },
-        },
-      });
-      return { pageId, url: await webUrl(r, pageId), title: String(r.title ?? title), version: Number(r.version?.number ?? version + 1), created: false };
-    } catch (e) {
-      if (isCairnError(e) && e.code === 'conflict' && attempt === 0) {
-        const again: any = await confluence(route`/wiki/api/v2/pages/${pageId}`);
-        version = Number(again?.version?.number ?? version + 1);
-        continue;
+
+  // When the page was created, a title clash may have made us call it "Title (2)". Keep that on refresh, or the
+  // plain title would clash with the very page that forced the suffix. If a clash still happens, walk the suffixes.
+  const currentTitle = String(current?.title ?? '');
+  const first = currentTitle.replace(/ \(\d+\)$/, '') === title ? currentTitle : title;
+  const candidates = [first, ...[2, 3, 4].map((n) => `${title} (${n})`)].filter((t, i, all) => all.indexOf(t) === i);
+
+  let lastClash: unknown = null;
+  for (const candidate of candidates) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const r: any = await confluence(route`/wiki/api/v2/pages/${pageId}`, {
+          method: 'PUT',
+          json: {
+            id: pageId,
+            status: 'current',
+            title: candidate,
+            body: pageBody(adf),
+            version: { number: version + 1, message: 'Refreshed from Jira by Cairn' },
+          },
+        });
+        return { pageId, url: await webUrl(r, pageId), title: String(r.title ?? candidate), version: Number(r.version?.number ?? version + 1), created: false };
+      } catch (e) {
+        if (isCairnError(e) && e.code === 'conflict' && attempt === 0 && !TITLE_TAKEN.test(e.message)) {
+          const again: any = await confluence(route`/wiki/api/v2/pages/${pageId}`);
+          version = Number(again?.version?.number ?? version + 1);
+          continue;
+        }
+        if (isCairnError(e) && e.code === 'not_found') return createPage(spaceId, title, adf);
+        if (isCairnError(e) && (e.status === 400 || e.status === 409) && TITLE_TAKEN.test(e.message)) {
+          lastClash = e;
+          break; // try the next title
+        }
+        throw e;
       }
-      if (isCairnError(e) && e.code === 'not_found') return createPage(spaceId, title, adf);
-      throw e;
     }
   }
+  if (lastClash) throw lastClash;
   throw new CairnError('conflict', 409, 'version conflict', 'Someone changed this at the same moment. Try again.');
 }
 
