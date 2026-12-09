@@ -21,9 +21,11 @@ import { PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMe
 import { toAdf } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
+import { toJobView, isActive as isJobActive, type JobView } from './core/sampleJob';
 import { getPageAdf, listSpaces as listSpacesAdapter, upsertPage } from './adapters/confluence';
 import { CairnError, assertIssueKey, assertProjectKey } from './adapters/errors';
 import {
+  canAdminister,
   createEpic,
   createTask,
   currentUser,
@@ -33,19 +35,26 @@ import {
   findFieldId,
   getEpic,
   getIssueBrief,
+  listCreatableProjects,
   siteBaseUrl,
   transitionToCategory,
   userDisplayName,
 } from './adapters/jira';
 import {
+  getCurrentSampleJobId,
   getGrant,
+  getGrantsIndex,
+  getJob,
   getPageBinding,
   getReportLink,
   getSettings,
   saveGrant,
   saveReportLink,
   savePageBinding,
+  removeFromGrantsIndex,
   saveSettings,
+  upsertGrantIndex,
+  type GrantIndexEntry,
   type PageBinding,
   type ReportLink,
 } from './adapters/store';
@@ -87,7 +96,7 @@ async function settled<T>(p: Promise<T>, fallback: T, onError: (e: unknown) => v
 }
 
 /** Run fn over items with at most `limit` in flight. Stops starting new items once `shouldStop()`. */
-async function pool<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>, shouldStop: () => boolean = () => false): Promise<void> {
+export async function pool<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>, shouldStop: () => boolean = () => false): Promise<void> {
   let next = 0;
   const worker = async (): Promise<void> => {
     while (next < items.length && !shouldStop()) {
@@ -196,7 +205,7 @@ async function participantsFieldId(): Promise<string | null> {
   }
 }
 
-async function siteClock(): Promise<{ site: string; timezone: string; today: string; now: string; accountId: string }> {
+export async function siteClock(): Promise<{ site: string; timezone: string; today: string; now: string; accountId: string }> {
   const [site, me] = await Promise.all([siteBaseUrl(), currentUser()]);
   const timezone = safeTimezone(me.timeZone);
   const now = nowIso();
@@ -385,7 +394,11 @@ export interface SetupInput {
   programmeName?: string;
 }
 
-async function setupGrantInternal(epicKey: string, input: SetupInput, accountDefaults?: { programmeName?: string; today?: string }) {
+async function setupGrantInternal(
+  epicKey: string,
+  input: SetupInput,
+  accountDefaults?: { programmeName?: string; today?: string; sample?: boolean },
+) {
   const key = assertIssueKey(epicKey);
   const funderIds = [...new Set(input.funderIds ?? [])];
   if (funderIds.length === 0) throw new CairnError('invalid_input', 400, 'No funders chosen', 'Pick at least one funder profile.');
@@ -410,6 +423,18 @@ async function setupGrantInternal(epicKey: string, input: SetupInput, accountDef
   fresh.owners = existing?.owners ?? {};
   fresh.gapTasks = existing?.gapTasks ?? {};
   await saveGrant(fresh);
+  // The Cairn home page lists grants from this index. A failed index write must not undo a saved set-up.
+  try {
+    await upsertGrantIndex({
+      epicKey: key,
+      programmeName,
+      funderIds,
+      updatedAt: nowIso(),
+      ...(accountDefaults?.sample !== undefined ? { sample: accountDefaults.sample } : {}),
+    });
+  } catch (e) {
+    console.error('cairn: could not update grants index', e);
+  }
 
   const warnings: string[] = [];
   const uses = Object.values(fresh.metrics).some((m) => m.source.kind === 'field' && m.source.field === PARTICIPANTS_FIELD);
@@ -423,6 +448,110 @@ async function setupGrantInternal(epicKey: string, input: SetupInput, accountDef
 
 export function setupGrant(epicKey: string, input: SetupInput) {
   return setupGrantInternal(epicKey, input);
+}
+
+/** The three funders and the grant period the sample programme is set up with. */
+export function setupSampleGrant(epicKey: string, today: string) {
+  return setupGrantInternal(
+    epicKey,
+    { funderIds: SAMPLE_FUNDERS, period: samplePeriod(today), programmeName: SAMPLE_PROGRAMME_NAME },
+    { today, sample: true },
+  );
+}
+
+// ---------------------------------------------------------------------------
+// getHome: the Cairn global page
+// ---------------------------------------------------------------------------
+
+export interface HomeFunder {
+  id: string;
+  shortName: string;
+  pct: number;
+  requiredOk: number;
+  requiredTotal: number;
+  reportUrl: string | null;
+}
+export interface HomeGrant {
+  epicKey: string;
+  programmeName: string;
+  sample: boolean;
+  /** Absent when readiness wasn't computed (too many grants) or couldn't be read. */
+  funders: HomeFunder[] | null;
+  problem?: string;
+}
+
+const HOME_READINESS_LIMIT = 8;
+
+async function homeGrant(entry: GrantIndexEntry): Promise<HomeGrant | 'gone'> {
+  const base = { epicKey: entry.epicKey, programmeName: entry.programmeName, sample: entry.sample };
+  try {
+    const [epic, grant] = await Promise.all([getEpic(entry.epicKey), getGrant(entry.epicKey)]);
+    if (!grant) return 'gone';
+    const prep = await prepare(entry.epicKey, grant);
+    const funders: HomeFunder[] = [];
+    for (const fid of grant.funderIds) {
+      const model = ledgerFor(prep, fid);
+      const link = await getReportLink(entry.epicKey, fid);
+      funders.push({
+        id: fid,
+        shortName: model.funder.shortName,
+        pct: model.readiness.pct,
+        requiredOk: model.readiness.requiredOk,
+        requiredTotal: model.readiness.requiredTotal,
+        reportUrl: link?.url ?? null,
+      });
+    }
+    return { ...base, programmeName: grant.programmeName || epic.summary, funders };
+  } catch (e) {
+    if (e instanceof CairnError && e.code === 'not_found') return 'gone';
+    return { ...base, funders: null, problem: "Couldn't read this programme just now." };
+  }
+}
+
+export async function getHome() {
+  const warnings: string[] = [];
+  const [index, settings, spaces, jobId, admin] = await Promise.all([
+    getGrantsIndex(),
+    getSettings(),
+    settled(listSpacesAdapter(), [], () => warnings.push("Couldn't list Confluence spaces. Check that Cairn can read Confluence.")),
+    getCurrentSampleJobId(),
+    canAdminister(),
+  ]);
+
+  // The sample job, unless it finished and its epic has since been deleted (then the button comes back).
+  let sampleJob: JobView | null = null;
+  if (jobId) {
+    const job = await getJob(jobId);
+    if (job) {
+      const stale = job.status === 'done' && job.epicKey ? (await settled(getIssueBrief(job.epicKey), undefined, () => undefined)) === null : false;
+      if (!stale) sampleJob = toJobView(job);
+    }
+  }
+
+  const shown = index.slice(0, HOME_READINESS_LIMIT);
+  const rest = index.slice(HOME_READINESS_LIMIT);
+  const found: Array<HomeGrant | 'gone'> = new Array(shown.length);
+  await pool(shown, 3, async (entry, i) => {
+    found[i] = await homeGrant(entry);
+  });
+  const gone = shown.filter((_, i) => found[i] === 'gone').map((e) => e.epicKey);
+  if (gone.length > 0) await settled(removeFromGrantsIndex(gone), undefined, () => undefined);
+  const grants: HomeGrant[] = [
+    ...found.filter((g): g is HomeGrant => g !== 'gone'),
+    ...rest.map((e) => ({ epicKey: e.epicKey, programmeName: e.programmeName, sample: e.sample, funders: null })),
+  ];
+
+  // Not an admin: the sample can't get its own project, so offer the projects they can work in.
+  const projects = admin || (sampleJob && isJobActive(sampleJob.status)) ? [] : await listCreatableProjects();
+  return {
+    sampleJob,
+    grants,
+    spaces: spaces.map((sp) => ({ id: sp.id, key: sp.key, name: sp.name })),
+    lastSpaceId: settings.defaultSpaceId ?? null,
+    canCreateProject: admin,
+    projects,
+    warnings,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -623,6 +752,10 @@ async function createSampleTasks(
   return { created, warnings };
 }
 
+/**
+ * Inline loader: runs inside one resolver call, so it stops at SAMPLE_BUDGET_MS and can end partially.
+ * Kept as a small, tested reference; the app itself uses the queued loader in src/sampleJob.ts.
+ */
 export async function loadSample(projectKey: string) {
   const started = Date.now();
   const pk = assertProjectKey(projectKey);
@@ -632,7 +765,7 @@ export async function loadSample(projectKey: string) {
     setupGrantInternal(
       epicKey,
       { funderIds: SAMPLE_FUNDERS, period: samplePeriod(clock.today), programmeName: SAMPLE_PROGRAMME_NAME },
-      { today: clock.today },
+      { today: clock.today, sample: true },
     );
 
   if (existing) {

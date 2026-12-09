@@ -5,14 +5,15 @@
  */
 import Resolver from '@forge/resolver';
 import { CairnError, isCairnError } from './adapters/errors';
+import { getSampleJob, resumeSample, startSample } from './sampleJob';
 import {
   buildReport,
   ciCheck,
   createGapTask,
   fillSampleGap,
+  getHome,
   getState,
   listSpaces,
-  loadSample,
   setupGrant,
   whatsMissing,
 } from './service';
@@ -114,10 +115,29 @@ export const handlers: Record<string, Handler> = {
     return { ...r };
   },
 
+  // Starts (or finds) the async sample job and returns at once: { jobId, job, reused }.
+  // `projectKey` is where the sample goes if Cairn can't make its own project: the project the user is in
+  // (panel context), or one they chose on the home page.
   loadSample: async (req) => {
-    const projectKey = str(req.payload?.projectKey) ?? req.context?.extension?.project?.key ?? epicKeyOf(req).split('-')[0];
-    return { ...(await loadSample(projectKey as string)) };
+    const ext = req.context?.extension;
+    const issueKey = ext?.issue?.key;
+    const fallback = str(req.payload?.projectKey) ?? ext?.project?.key ?? (issueKey ? issueKey.split('-')[0] : undefined);
+    return { ...(await startSample({ fallbackProjectKey: fallback })) };
   },
+
+  getJob: async (req) => {
+    const jobId = str(req.payload?.jobId);
+    if (!jobId) throw new CairnError('invalid_input', 400, 'No job', 'Start the sample first.');
+    return { job: await getSampleJob(jobId) };
+  },
+
+  resumeJob: async (req) => {
+    const jobId = str(req.payload?.jobId);
+    if (!jobId) throw new CairnError('invalid_input', 400, 'No job', 'Start the sample first.');
+    return { job: await resumeSample(jobId) };
+  },
+
+  getHome: async () => ({ ...(await getHome()) }),
 
   fillSampleGap: async (req) => ({ ...(await fillSampleGap(epicKeyOf(req))) }),
 

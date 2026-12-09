@@ -6,6 +6,7 @@
 import { route } from '@forge/api';
 import type { IssueLite, StatusCategory } from '../core/contracts';
 import { PARTICIPANTS_FIELD } from '../core/profiles';
+import { SAMPLE_PROPERTY, type ExistingSampleItem } from '../core/sampleJob';
 import { assertIssueKey, assertProjectKey } from './errors';
 import { CairnError, isCairnError, jira, type As } from './http';
 
@@ -60,11 +61,12 @@ const BASE_FIELDS = ['summary', 'status', 'issuetype', 'created', 'resolutiondat
 const PAGE_SIZE = 100;
 const MAX_PAGES = 50;
 
-async function searchJql(jql: string, fields: string[], as: As = 'user'): Promise<any[]> {
+async function searchJql(jql: string, fields: string[], as: As = 'user', properties?: string[]): Promise<any[]> {
   const out: any[] = [];
   let nextPageToken: string | undefined;
   for (let page = 0; page < MAX_PAGES; page++) {
     const body: Record<string, unknown> = { jql, fields, maxResults: PAGE_SIZE };
+    if (properties && properties.length > 0) body.properties = properties;
     if (nextPageToken) body.nextPageToken = nextPageToken;
     const res = await jira<{ issues?: any[]; nextPageToken?: string; isLast?: boolean }>(
       '/rest/api/3/search/jql',
@@ -309,6 +311,8 @@ export interface CreateIssueInput {
   parentKey?: string | null;
   /** Participants custom field (id + value); dropped silently if Jira refuses it. */
   participants?: { fieldId: string; value: number } | null;
+  /** Issue properties written at creation (hidden from the Jira UI). */
+  properties?: Array<{ key: string; value: unknown }>;
 }
 
 export interface CreatedIssue {
@@ -328,13 +332,14 @@ export async function createIssue(input: CreateIssueInput): Promise<CreatedIssue
   if (input.descriptionText) fields.description = textToAdf(input.descriptionText);
   if (input.labels && input.labels.length > 0) fields.labels = input.labels;
   if (input.parentKey) fields.parent = { key: assertIssueKey(input.parentKey) };
+  const properties = input.properties && input.properties.length > 0 ? input.properties : undefined;
   const wantAssignee = !!input.assigneeAccountId;
   if (wantAssignee) fields.assignee = { accountId: input.assigneeAccountId };
   const wantParticipants = !!input.participants;
   if (input.participants) fields[input.participants.fieldId] = input.participants.value;
 
   const attempt = async (): Promise<{ key: string; id: string }> =>
-    jira('/rest/api/3/issue', { method: 'POST', json: { fields } });
+    jira('/rest/api/3/issue', { method: 'POST', json: properties ? { fields, properties } : { fields } });
 
   try {
     const r = await attempt();
@@ -369,6 +374,7 @@ export interface CreateTaskInput {
   descriptionText?: string;
   labels?: string[];
   participants?: { fieldId: string; value: number } | null;
+  properties?: Array<{ key: string; value: unknown }>;
 }
 
 export function createTask(input: CreateTaskInput): Promise<CreatedIssue> {
@@ -381,10 +387,17 @@ export function createTask(input: CreateTaskInput): Promise<CreatedIssue> {
     assigneeAccountId: input.assigneeAccountId,
     parentKey: input.epicKey,
     participants: input.participants,
+    properties: input.properties,
   });
 }
 
-export function createEpic(input: { projectKey: string; summary: string; descriptionText?: string; labels?: string[] }): Promise<CreatedIssue> {
+export function createEpic(input: {
+  projectKey: string;
+  summary: string;
+  descriptionText?: string;
+  labels?: string[];
+  properties?: Array<{ key: string; value: unknown }>;
+}): Promise<CreatedIssue> {
   return createIssue({ ...input, issueType: 'Epic' });
 }
 
@@ -454,4 +467,176 @@ export async function transitionToCategory(issueKey: string, category: StatusCat
 
 export function resetTransitionCache(): void {
   transitionCache.clear();
+}
+
+// ---------------------------------------------------------------------------
+// Sample loader: what already exists under the sample epic
+// ---------------------------------------------------------------------------
+
+/**
+ * Direct children of the sample epic with their `cairn.sample` identity (the issue property the loader
+ * writes on creation) and current status category. Used to resume without ever duplicating a task.
+ */
+export async function listSampleItems(epicKey: string): Promise<ExistingSampleItem[]> {
+  const key = assertIssueKey(epicKey);
+  const rows = await searchJql(`parent = ${key} ORDER BY key ASC`, ['summary', 'status'], 'user', [SAMPLE_PROPERTY]);
+  return rows.map((r) => {
+    const n = r?.properties?.[SAMPLE_PROPERTY]?.n;
+    return {
+      key: String(r.key),
+      n: typeof n === 'number' && Number.isInteger(n) ? n : null,
+      summary: String(r.fields?.summary ?? ''),
+      statusCategory: statusCategory(r.fields?.status?.statusCategory?.key),
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Projects (the dedicated sample project)
+// ---------------------------------------------------------------------------
+
+export interface ProjectLite {
+  id: string;
+  key: string;
+  name: string;
+  /** True for team-managed projects. */
+  teamManaged: boolean;
+}
+
+function toProjectLite(p: any): ProjectLite {
+  return { id: String(p.id), key: String(p.key), name: String(p.name ?? p.key), teamManaged: p.simplified === true };
+}
+
+/** A project with exactly this name (case-insensitive), or null. Never throws on a plain "not visible". */
+export async function findProjectByName(name: string): Promise<ProjectLite | null> {
+  const r = await jira<{ values?: any[] }>(route`/rest/api/3/project/search?query=${name}&maxResults=50`);
+  const want = name.trim().toLowerCase();
+  const hit = (r?.values ?? []).find((p) => String(p.name ?? '').trim().toLowerCase() === want);
+  return hit ? toProjectLite(hit) : null;
+}
+
+/** The project with this key, or null if there is none (or it isn't visible to the caller). */
+export async function getProjectByKey(projectKey: string): Promise<ProjectLite | null> {
+  const key = assertProjectKey(projectKey);
+  try {
+    return toProjectLite(await jira<any>(route`/rest/api/3/project/${key}`));
+  } catch (e) {
+    if (isCairnError(e) && e.code === 'not_found') return null;
+    throw e;
+  }
+}
+
+export interface CreateProjectInput {
+  key: string;
+  name: string;
+  description?: string;
+  projectTypeKey: 'software' | 'business';
+  projectTemplateKey: string;
+  leadAccountId: string;
+}
+
+/** Creates a company-managed project from a template. Needs a Jira admin; throws CairnError('forbidden') otherwise. */
+export async function createProject(input: CreateProjectInput): Promise<{ id: string; key: string }> {
+  const r = await jira<{ id: string | number; key: string }>('/rest/api/3/project', {
+    method: 'POST',
+    json: {
+      key: assertProjectKey(input.key),
+      name: input.name,
+      description: input.description,
+      projectTypeKey: input.projectTypeKey,
+      projectTemplateKey: input.projectTemplateKey,
+      leadAccountId: input.leadAccountId,
+      assigneeType: 'PROJECT_LEAD',
+    },
+  });
+  return { id: String(r.id), key: String(r.key) };
+}
+
+/** True when the caller is a Jira administrator (so project and field creation can work). Never throws. */
+export async function canAdminister(): Promise<boolean> {
+  try {
+    const r = await jira<{ permissions?: Record<string, { havePermission?: boolean }> }>(
+      '/rest/api/3/mypermissions?permissions=ADMINISTER',
+    );
+    return r?.permissions?.ADMINISTER?.havePermission === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Projects the caller can create issues in (up to 30, by name). Never throws. */
+export async function listCreatableProjects(): Promise<Array<{ key: string; name: string }>> {
+  try {
+    const r = await jira<{ values?: any[] }>('/rest/api/3/project/search?action=create&orderBy=name&maxResults=30');
+    return (r?.values ?? []).map((p) => ({ key: String(p.key), name: String(p.name ?? p.key) }));
+  } catch {
+    return [];
+  }
+}
+
+export interface ScreenResult {
+  ok: boolean;
+  /** Screens the field was added to just now. */
+  added: number;
+  reason?: 'team-managed' | 'forbidden' | 'error';
+  message?: string;
+}
+
+/**
+ * Put a custom field on the project's create, edit and default screens so issues can be made with a value
+ * in it. Company-managed projects only (their screens come from an issue type screen scheme). Idempotent:
+ * a screen that already shows the field is left alone. NEVER throws; the result says what happened.
+ */
+export async function addFieldToProjectScreens(projectKey: string, fieldId: string): Promise<ScreenResult> {
+  try {
+    const project = await getProjectByKey(projectKey);
+    if (!project) return { ok: false, added: 0, reason: 'error', message: `Project ${projectKey} not found` };
+    const schemes = await jira<{ values?: Array<{ issueTypeScreenScheme?: { id?: string } }> }>(
+      route`/rest/api/3/issuetypescreenscheme/project?projectId=${project.id}`,
+    );
+    const itssId = schemes?.values?.[0]?.issueTypeScreenScheme?.id;
+    if (!itssId) return { ok: false, added: 0, reason: 'team-managed' };
+
+    const mappings = await jira<{ values?: Array<{ screenSchemeId?: string }> }>(
+      route`/rest/api/3/issuetypescreenscheme/${itssId}/mapping?maxResults=100`,
+    );
+    const schemeIds = [...new Set((mappings?.values ?? []).map((m) => String(m.screenSchemeId ?? '')).filter(Boolean))];
+    const screenIds = new Set<string>();
+    for (const sid of schemeIds) {
+      const sch = await jira<{ values?: Array<{ screens?: { create?: number; edit?: number; default?: number } }> }>(
+        route`/rest/api/3/screenscheme?id=${sid}`,
+      );
+      for (const v of sch?.values ?? []) {
+        for (const k of ['create', 'edit', 'default'] as const) {
+          const id = v.screens?.[k];
+          if (id !== undefined && id !== null) screenIds.add(String(id));
+        }
+      }
+    }
+    if (screenIds.size === 0) return { ok: false, added: 0, reason: 'error', message: 'No screens found for the project' };
+
+    let added = 0;
+    for (const screenId of screenIds) {
+      const tabs = (await jira<Array<{ id: number | string }>>(route`/rest/api/3/screens/${screenId}/tabs`)) ?? [];
+      let has = false;
+      for (const tab of tabs) {
+        const fields = (await jira<Array<{ id: string }>>(route`/rest/api/3/screens/${screenId}/tabs/${String(tab.id)}/fields`)) ?? [];
+        if (fields.some((f) => f.id === fieldId)) {
+          has = true;
+          break;
+        }
+      }
+      if (has) continue;
+      const first = tabs[0];
+      if (!first) continue;
+      await jira(route`/rest/api/3/screens/${screenId}/tabs/${String(first.id)}/fields`, { method: 'POST', json: { fieldId } });
+      added++;
+    }
+    return { ok: true, added };
+  } catch (e) {
+    if (isCairnError(e) && (e.code === 'forbidden' || e.code === 'unauthorized')) {
+      return { ok: false, added: 0, reason: 'forbidden', message: e.message };
+    }
+    return { ok: false, added: 0, reason: 'error', message: e instanceof Error ? e.message : String(e) };
+  }
 }

@@ -335,3 +335,117 @@ export function isNotCairnPage(code: string | undefined): boolean {
 }
 
 export const NOT_CAIRN_TEXT = "This page wasn't built by Cairn, so there's nothing to check against Jira.";
+
+// ---------------------------------------------------------------------------
+// Sample loader and the Cairn home page
+// ---------------------------------------------------------------------------
+
+export type JobStatusName = 'queued' | 'running' | 'done' | 'failed';
+/** Mirror of the resolver's job view (src/core/sampleJob.ts JobView). */
+export interface JobInfo {
+  id: string;
+  status: JobStatusName;
+  created: number;
+  total: number;
+  epicKey: string | null;
+  projectKey: string;
+  projectName: string;
+  usedFallback: boolean;
+  warnings: string[];
+  error?: { code: string; message: string; hint?: string };
+  step: string;
+  mode: 'queue' | 'inline';
+}
+
+export interface HomeFunderInfo {
+  id: string;
+  shortName: string;
+  pct: number;
+  requiredOk: number;
+  requiredTotal: number;
+  reportUrl: string | null;
+}
+export interface HomeGrantInfo {
+  epicKey: string;
+  programmeName: string;
+  sample: boolean;
+  funders: HomeFunderInfo[] | null;
+  problem?: string;
+}
+export interface HomeState {
+  sampleJob: JobInfo | null;
+  grants: HomeGrantInfo[];
+  spaces: SpaceOption[];
+  lastSpaceId: string | null;
+  canCreateProject: boolean;
+  projects: Array<{ key: string; name: string }>;
+  warnings: string[];
+}
+
+/** How often the page asks how the loader is getting on. */
+export const JOB_POLL_MS = 1500;
+/** Polls that fail in a row before the page stops pretending it is still working. */
+export const JOB_POLL_FAILURES = 4;
+
+export const jobIsActive = (j: Pick<JobInfo, 'status'>): boolean => j.status === 'queued' || j.status === 'running';
+
+/** "Created 23 of 57 work items…" */
+export function jobProgressText(j: Pick<JobInfo, 'created' | 'total'>): string {
+  const total = Math.max(0, j.total);
+  const created = Math.max(0, Math.min(j.created, total || j.created));
+  return `Created ${created} of ${total} work items…`;
+}
+
+/** 0..1 for ProgressBar; an empty job reads as just started, never NaN. */
+export function jobProgressValue(j: Pick<JobInfo, 'created' | 'total'>): number {
+  if (j.total <= 0) return 0;
+  return Math.max(0, Math.min(1, j.created / j.total));
+}
+
+/** The line under the progress bar: the loader's own step, with a calm fallback. */
+export function jobStepText(j: Pick<JobInfo, 'status' | 'step' | 'mode'>): string {
+  if (j.status === 'queued' && j.mode === 'queue') return 'Waiting for Jira to pick this up. It usually takes a few seconds.';
+  return j.step && j.step.trim() ? `${j.step.trim()}.` : 'Working on it.';
+}
+
+/** What to tell people about leaving the page. */
+export function jobLeaveNote(j: Pick<JobInfo, 'mode'>): string {
+  return j.mode === 'inline'
+    ? 'Keep this page open until it finishes.'
+    : 'You can leave this page. It carries on in the background.';
+}
+
+/** The browser drives the job (as the user) when it was handed over with "Continue here". */
+export const jobNeedsDriving = (j: Pick<JobInfo, 'status' | 'mode'>): boolean => j.mode === 'inline' && (j.status === 'queued' || j.status === 'running');
+
+/** A failure only the user's own permissions can get past: Cairn's background account was refused. */
+export const canContinueHere = (j: Pick<JobInfo, 'status' | 'mode' | 'error'>): boolean =>
+  j.status === 'failed' && j.mode === 'queue' && j.error?.code === 'forbidden';
+
+export function jobErrorFor(j: Pick<JobInfo, 'error'>): ApiError {
+  return {
+    code: (j.error?.code ?? 'ERROR').toUpperCase(),
+    message: j.error?.message ?? 'The sample programme stopped before it finished.',
+    hint: j.error?.hint ?? 'Press Try again: Cairn picks up where it left off.',
+  };
+}
+
+export function sampleDoneText(j: Pick<JobInfo, 'projectName' | 'projectKey' | 'usedFallback'>): string {
+  return j.usedFallback
+    ? `Reading Buddies is one epic in ${j.projectKey}, labelled as sample data, with its funders already set up.`
+    : `Reading Buddies is in ${j.projectName} (${j.projectKey}), with its funders already set up. Delete the project whenever you like.`;
+}
+
+/** "3 of 4 ready" across a programme's funders, or why there's nothing to show. */
+export function grantSummary(g: Pick<HomeGrantInfo, 'funders' | 'problem'>): string {
+  if (g.problem) return g.problem;
+  if (!g.funders) return 'Open the epic to see how ready each report is.';
+  if (g.funders.length === 0) return 'No funders chosen yet.';
+  const ready = g.funders.filter((f) => f.requiredOk >= f.requiredTotal).length;
+  return `${ready} of ${countOf(g.funders.length, 'report', 'reports')} ready`;
+}
+
+export const HOME_INTRO = [
+  'Cairn turns the work your team already tracks in Jira into funder reports in Confluence.',
+  'Every number links back to the Jira items behind it, and Cairn tells you what is missing before the funder does.',
+];

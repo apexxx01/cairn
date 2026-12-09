@@ -8,12 +8,23 @@
  * - Callers build dynamic paths with the `route` tag from @forge/api (it escapes interpolations).
  *   A plain string is treated as a trusted, already-encoded static path.
  */
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { asApp, asUser, assumeTrustedRoute, type Route } from '@forge/api';
 import { CairnError, type CairnErrorCode } from './errors';
 
 export { CairnError, isCairnError, type CairnErrorCode } from './errors';
 
 export type As = 'user' | 'app';
+
+/**
+ * Async event consumers have no user context (asUser() is unavailable there), so everything the consumer
+ * calls must run as the app. `runAsApp` makes every `as: 'user'` call inside it use the app instead, for
+ * this async call chain only (an AsyncLocalStorage scope, so a warm container never leaks it into a resolver).
+ */
+const actorScope = new AsyncLocalStorage<As>();
+export function runAsApp<T>(fn: () => Promise<T>): Promise<T> {
+  return actorScope.run('app', fn);
+}
 type Product = 'jira' | 'confluence';
 
 export interface HttpInit {
@@ -99,7 +110,8 @@ function toRoute(path: Route | string): Route {
   return typeof path === 'string' ? assumeTrustedRoute(path) : path;
 }
 
-async function send<T>(product: Product, path: Route | string, init: HttpInit, as: As): Promise<T> {
+async function send<T>(product: Product, path: Route | string, init: HttpInit, requestedAs: As): Promise<T> {
+  const as: As = actorScope.getStore() === 'app' ? 'app' : requestedAs;
   const route = toRoute(path);
   const method = init.method ?? (init.json !== undefined ? 'POST' : 'GET');
   const headers: Record<string, string> = { Accept: 'application/json', ...(init.headers ?? {}) };

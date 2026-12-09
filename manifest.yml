@@ -1,4 +1,13 @@
 modules:
+  jira:globalPage:
+    - key: cairn-home
+      title: Cairn
+      render: native
+      resource: home
+      layout: basic
+      resolver:
+        function: resolver
+
   jira:issuePanel:
     - key: cairn-grant-card
       title: Cairn
@@ -67,9 +76,18 @@ modules:
           required: false
           description: Limit to one funder; omit for all funders on this epic
 
+  # The sample loader runs here, off the 25 s resolver clock. Everything it does is resumable.
+  consumer:
+    - key: sample-consumer
+      queue: sample-queue
+      function: sample-loader
+
   function:
     - key: resolver
       handler: index.resolver
+    - key: sample-loader
+      handler: consumer.handler
+      timeoutSeconds: 900
     - key: act-build
       handler: actions.build
     - key: act-missing
@@ -78,6 +96,8 @@ modules:
 resources:
   - key: panel
     path: src/ui/panel.tsx
+  - key: home
+    path: src/ui/home.tsx
   - key: ci
     path: src/ui/ci.tsx
   - key: static
@@ -91,6 +111,7 @@ permissions:
     - write:jira-work
     - read:jira-user
     - manage:jira-configuration
+    - manage:jira-project
     - read:page:confluence
     - write:page:confluence
     - read:space:confluence

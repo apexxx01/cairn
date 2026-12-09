@@ -31,6 +31,8 @@ const m = vi.hoisted(() => ({
   findEpicByLabel: vi.fn(),
   getIssueBrief: vi.fn(),
   getEpic: vi.fn(),
+  canAdminister: vi.fn(),
+  listCreatableProjects: vi.fn(),
   upsertPage: vi.fn(),
   getPageAdf: vi.fn(),
   listSpaces: vi.fn(),
@@ -49,6 +51,8 @@ vi.mock('../src/adapters/jira', () => ({
   findEpicByLabel: m.findEpicByLabel,
   getIssueBrief: m.getIssueBrief,
   getEpic: m.getEpic,
+  canAdminister: m.canAdminister,
+  listCreatableProjects: m.listCreatableProjects,
 }));
 vi.mock('../src/adapters/confluence', () => ({
   listSpaces: m.listSpaces,
@@ -62,6 +66,16 @@ vi.mock('../src/adapters/store', () => ({
   saveReportLink: async (e: string, f: string, l: unknown) => void db.kv.set(`link:${e}:${f}`, l),
   getPageBinding: async (p: string) => db.kv.get(`bind:${p}`) ?? null,
   savePageBinding: async (p: string, b: unknown) => void db.kv.set(`bind:${p}`, b),
+  getGrantsIndex: async () => (db.kv.get('grants:index') as unknown[]) ?? [],
+  upsertGrantIndex: async (e: { epicKey: string; sample?: boolean }) => {
+    const all = ((db.kv.get('grants:index') as Array<{ epicKey: string; sample: boolean }>) ?? []).filter((x) => x.epicKey !== e.epicKey);
+    const old = ((db.kv.get('grants:index') as Array<{ epicKey: string; sample: boolean }>) ?? []).find((x) => x.epicKey === e.epicKey);
+    db.kv.set('grants:index', [{ ...e, sample: e.sample ?? old?.sample ?? false }, ...all]);
+  },
+  removeFromGrantsIndex: async (keys: string[]) =>
+    void db.kv.set('grants:index', ((db.kv.get('grants:index') as Array<{ epicKey: string }>) ?? []).filter((x) => !keys.includes(x.epicKey))),
+  getCurrentSampleJobId: async () => (db.kv.get('sample:current') as string) ?? null,
+  getJob: async (id: string) => db.kv.get(`job:${id}`) ?? null,
   getSettings: async () => (db.kv.get('settings') as object) ?? {},
   saveSettings: async (patch: object) => {
     const next = { ...((db.kv.get('settings') as object) ?? {}), ...patch };
@@ -73,6 +87,7 @@ vi.mock('../src/adapters/store', () => ({
 import * as service from '../src/service';
 import { toAdf } from '../src/core/render/adf';
 import { build, missing } from '../src/actions';
+import { CairnError } from '../src/adapters/errors';
 import { resolver } from '../src/index';
 
 function toIssues(tasks: SampleTask[], startAt: number): IssueLite[] {
@@ -117,6 +132,8 @@ beforeEach(() => {
   m.getEpic.mockImplementation(async (key: string) => ({ key, summary: 'Reading Buddies: Autumn term', projectKey: 'READ', labels: db.epicLabels, issueType: 'Epic' }));
   m.listSpaces.mockResolvedValue([{ id: '9', key: 'LIT', name: 'Literacy', type: 'global' }]);
   m.getIssueBrief.mockImplementation(async (key: string) => ({ key, statusCategory: db.gapStatus }));
+  m.canAdminister.mockResolvedValue(true);
+  m.listCreatableProjects.mockResolvedValue([]);
   m.ensureParticipantsField.mockResolvedValue('customfield_10042');
   m.findEpicByLabel.mockImplementation(async () => db.sampleEpic);
   m.createEpic.mockImplementation(async () => ({ key: 'READ-1', id: '1', participantsSet: false, assigneeSet: false }));
@@ -472,5 +489,96 @@ describe('Rovo actions', () => {
     expect(text).toContain('Create a Task under READ-1 labelled assessment and improved');
     expect(text).toContain('**City Council**');
     expect(text.length).toBeLessThanOrEqual(1500);
+  });
+});
+
+describe('grants index and getHome', () => {
+  it('setupGrant records the epic in grants:index, newest first, without duplicates', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.setupGrant('READ-9', { ...SETUP, programmeName: 'Other' });
+    await service.setupGrant(EPIC, { ...SETUP, funderIds: ['generic'] });
+    const idx = db.kv.get('grants:index') as Array<{ epicKey: string; funderIds: string[]; programmeName: string; sample: boolean }>;
+    expect(idx.map((e) => e.epicKey)).toEqual([EPIC, 'READ-9']);
+    expect(idx[0]).toMatchObject({ funderIds: ['generic'], programmeName: 'Reading Buddies', sample: false });
+  });
+
+  it('setupSampleGrant marks the entry as the sample and uses the site-local date it was given', async () => {
+    const r = await service.setupSampleGrant(EPIC, '2026-12-09');
+    expect(r.grant.period).toEqual({ kind: 'grantToDate', start: '2026-12-08' });
+    expect((db.kv.get('grants:index') as Array<{ sample: boolean }>)[0]!.sample).toBe(true);
+  });
+
+  it('a failing index write never undoes a saved set-up', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const store = await import('../src/adapters/store');
+    const orig = store.upsertGrantIndex;
+    (store as any).upsertGrantIndex = async () => {
+      throw new Error('kvs down');
+    };
+    await expect(service.setupGrant(EPIC, SETUP)).resolves.toMatchObject({ grant: { epicKey: EPIC } });
+    expect(db.kv.get(`grant:${EPIC}`)).toBeTruthy();
+    expect(spy).toHaveBeenCalled();
+    (store as any).upsertGrantIndex = orig;
+    spy.mockRestore();
+  });
+
+  it('getHome lists each grant with readiness per funder, and the spaces for building a report', async () => {
+    db.epicLabels = [SAMPLE_EPIC_LABEL];
+    await service.setupSampleGrant(EPIC, '2026-12-09');
+    const home = await service.getHome();
+    expect(home.grants).toHaveLength(1);
+    const g = home.grants[0]!;
+    expect(g).toMatchObject({ epicKey: EPIC, sample: true, programmeName: 'Reading Buddies' });
+    expect(g.funders!.map((f) => f.id)).toEqual(['community_foundation', 'city_council', 'generic']);
+    const cf = g.funders!.find((f) => f.id === 'community_foundation')!;
+    expect(cf.requiredTotal).toBeGreaterThan(0);
+    expect(cf.requiredOk).toBeLessThan(cf.requiredTotal); // reading-level gains is the gap
+    expect(cf.reportUrl).toBeNull();
+    expect(home.spaces).toEqual([{ id: '9', key: 'LIT', name: 'Literacy' }]);
+    expect(home.canCreateProject).toBe(true);
+    expect(home.projects).toEqual([]);
+    expect(home.sampleJob).toBeNull();
+  });
+
+  it('getHome links a report once one is built', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.buildReport(EPIC, 'community_foundation', '9');
+    const home = await service.getHome();
+    expect(home.grants[0]!.funders!.find((f) => f.id === 'community_foundation')!.reportUrl).toContain('/wiki/spaces/LIT/pages/');
+  });
+
+  it('getHome drops an epic that has been deleted from the index', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.getEpic.mockRejectedValue(new CairnError('not_found', 404, 'gone', 'gone'));
+    const home = await service.getHome();
+    expect(home.grants).toEqual([]);
+  });
+
+  it('getHome keeps a programme it cannot read right now, with a plain problem line', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.fetchEpicTree.mockRejectedValue(new CairnError('upstream', 502, 'down', 'x'));
+    const home = await service.getHome();
+    expect(home.grants[0]).toMatchObject({ epicKey: EPIC, funders: null, problem: expect.stringContaining('read') });
+  });
+
+  it('getHome offers the projects a non-admin can use, and none to an admin', async () => {
+    m.canAdminister.mockResolvedValue(false);
+    m.listCreatableProjects.mockResolvedValue([{ key: 'READ', name: 'Reading Club' }]);
+    const home = await service.getHome();
+    expect(home).toMatchObject({ canCreateProject: false, projects: [{ key: 'READ', name: 'Reading Club' }] });
+  });
+
+  it('getHome shows the current sample job, but not a finished one whose epic was deleted', async () => {
+    const job = { id: 'j1', status: 'running', created: 23, total: 57, epicKey: 'READ-1', projectKey: 'READ', projectName: 'p', usedFallback: false, warnings: [], step: 's', mode: 'queue', accountId: 'secret', made: {} };
+    db.kv.set('sample:current', 'j1');
+    db.kv.set('job:j1', job);
+    const live = await service.getHome();
+    expect(live.sampleJob).toMatchObject({ id: 'j1', status: 'running', created: 23, total: 57 });
+    expect(live.sampleJob).not.toHaveProperty('accountId');
+    db.kv.set('job:j1', { ...job, status: 'done' });
+    m.getIssueBrief.mockResolvedValue(null);
+    expect((await service.getHome()).sampleJob).toBeNull();
+    m.getIssueBrief.mockResolvedValue({ key: 'READ-1', statusCategory: 'new' });
+    expect((await service.getHome()).sampleJob).toMatchObject({ status: 'done' });
   });
 });

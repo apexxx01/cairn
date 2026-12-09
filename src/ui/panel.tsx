@@ -14,7 +14,6 @@ import ForgeReconciler, {
   Inline,
   Label,
   Link,
-  LinkButton,
   Lozenge,
   ProgressBar,
   Select,
@@ -46,6 +45,7 @@ import {
   toApiError,
 } from './copy';
 import type { ApiError, ApiResult, PanelState, PeriodChoice, PeriodForm, ProfileOption, SpaceOption } from './copy';
+import { SampleLoader } from './sample-loader';
 
 // ---------------------------------------------------------------------------
 // Plumbing
@@ -241,8 +241,6 @@ const App = () => {
   const [made, setMade] = useState<Record<string, { key: string; url: string }>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; linkText?: string } | null>(null);
   const [actionError, setActionError] = useState<{ error: ApiError; retry: () => void } | null>(null);
-  const [sampling, setSampling] = useState(false);
-  const [sampleEpic, setSampleEpic] = useState<string | null>(null);
 
   const today = useMemo(() => new Date(), []);
 
@@ -319,15 +317,6 @@ const App = () => {
     setMade((m) => ({ ...m, [metricId]: { key: res.key, url: res.url } }));
   };
 
-  const trySample = async () => {
-    setSampling(true);
-    setActionError(null);
-    const res = await call<{ epicKey: string }>('loadSample', { projectKey });
-    setSampling(false);
-    if (!res.ok) return setActionError({ error: res.error, retry: () => void trySample() });
-    setSampleEpic(res.epicKey);
-  };
-
   // ---- render ------------------------------------------------------------
 
   if (phase.kind === 'loading') {
@@ -344,19 +333,6 @@ const App = () => {
   }
 
   const state = phase.state;
-  const sampleDone = sampleEpic ? (
-    <SectionMessage appearance="success" title="Your sample programme is ready">
-      <Stack space="space.100">
-        <Text>It's a separate epic, clearly labelled as sample data. Open it to see the card filled in.</Text>
-        <Inline>
-          <LinkButton appearance="primary" href={`/browse/${sampleEpic}`}>
-            {`Open ${sampleEpic}`}
-          </LinkButton>
-        </Inline>
-      </Stack>
-    </SectionMessage>
-  ) : null;
-
   const errorBlock = actionError ? <ErrorBanner error={actionError.error} onRetry={actionError.retry} /> : null;
 
   // ---- Not set up (or editing the set-up) -------------------------------
@@ -389,16 +365,14 @@ const App = () => {
           />
         </Box>
         {!editingGrant ? (
-          sampleEpic ? (
-            sampleDone
-          ) : (
-            <Inline alignBlock="center" space="space.100">
-              <Button appearance="subtle" isDisabled={sampling} onClick={() => void trySample()}>
-                Try it with a sample programme
-              </Button>
-              {sampling ? <Spinner size="small" label="Creating the sample" /> : null}
-            </Inline>
-          )
+          <SampleLoader
+            fallbackProjectKey={projectKey}
+            spaces={state.spaces}
+            lastSpaceId={state.lastSpaceId}
+            startLabel="Try it with a sample programme"
+            appearance="subtle"
+            showBlurb={false}
+          />
         ) : null}
       </Stack>
     );

@@ -8,7 +8,7 @@ vi.mock('@forge/api', () => ({
   route: (t: TemplateStringsArray, ...p: unknown[]) => ({ value: t.reduce((a, s, i) => a + s + (i < p.length ? String(p[i]) : ''), '') }),
 }));
 
-import { confluence, jira, CairnError } from '../src/adapters/http';
+import { confluence, jira, runAsApp, CairnError } from '../src/adapters/http';
 
 const res = (status: number, body: unknown, headers: Record<string, string> = {}) => ({
   ok: status >= 200 && status < 300,
@@ -64,5 +64,18 @@ describe('http wrapper', () => {
     expect(err.message).toContain('customfield_1: not on screen');
     h.requestJira.mockResolvedValue(res(404, ''));
     expect(await jira('/x').catch((e) => e)).toMatchObject({ code: 'not_found' });
+  });
+
+  it('runAsApp makes every user call inside it use the app (queue consumers have no user), and only inside it', async () => {
+    h.requestJira.mockResolvedValue(res(200, { ok: 1 }));
+    await runAsApp(async () => {
+      await jira('/x');
+      await Promise.resolve();
+      await jira('/y', {}, 'user');
+    });
+    expect(h.asApp).toHaveBeenCalledTimes(2);
+    expect(h.asUser).not.toHaveBeenCalled();
+    await jira('/z'); // back outside: a user call again
+    expect(h.asUser).toHaveBeenCalledTimes(1);
   });
 });
