@@ -1,0 +1,103 @@
+modules:
+  jira:issuePanel:
+    - key: cairn-grant-card
+      title: Cairn
+      icon: resource:static;icons/cairn.svg
+      render: native
+      resource: panel
+      resolver:
+        function: resolver
+      displayConditions:
+        issueType: Epic
+
+  confluence:contentBylineItem:
+    - key: cairn-report-ci
+      title: Report CI
+      icon: resource:static;icons/cairn.svg
+      render: native
+      resource: ci
+      resolver:
+        function: resolver
+      tooltip: Check every number on this page against Jira
+
+  rovo:agent:
+    - key: cairn-agent
+      name: Cairn
+      description: Builds funder reports from the work your team tracks in Jira, and tells you what's missing before the funder does.
+      prompt: resource:agent-resource;prompts/agent.txt
+      conversationStarters:
+        - Build the Community Foundation report for this programme
+        - What's missing for the City Council report?
+        - Check this report's numbers against Jira
+      actions:
+        - build-report
+        - whats-missing
+
+  action:
+    - key: build-report
+      name: Build funder report
+      function: act-build
+      actionVerb: CREATE
+      description: Create or refresh the Confluence report for a programme epic in one funder's format. Every number is computed by Cairn from Jira and linked to its evidence.
+      inputs:
+        epicKey:
+          title: Programme epic key
+          type: string
+          required: true
+          description: The Jira epic that holds the programme's work, e.g. READ-1
+        funderId:
+          title: Funder profile id
+          type: string
+          required: true
+          description: One of the funder profiles set up for this epic, e.g. community_foundation
+    - key: whats-missing
+      name: What's missing
+      function: act-missing
+      actionVerb: GET
+      description: List the measures a funder requires that Jira can't back yet, with who can fill each one.
+      inputs:
+        epicKey:
+          title: Programme epic key
+          type: string
+          required: true
+          description: The Jira epic that holds the programme's work
+        funderId:
+          title: Funder profile id
+          type: string
+          required: false
+          description: Limit to one funder; omit for all funders on this epic
+
+  function:
+    - key: resolver
+      handler: index.resolver
+    - key: act-build
+      handler: actions.build
+    - key: act-missing
+      handler: actions.missing
+
+resources:
+  - key: panel
+    path: src/ui/panel.tsx
+  - key: ci
+    path: src/ui/ci.tsx
+  - key: static
+    path: static
+  - key: agent-resource
+    path: resource/agent
+
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - manage:jira-configuration
+    - read:page:confluence
+    - write:page:confluence
+    - read:space:confluence
+    - storage:app
+
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 512
+  id: ari:cloud:ecosystem::app/REPLACE_AFTER_FORGE_REGISTER
