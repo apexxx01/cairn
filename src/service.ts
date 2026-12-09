@@ -1,0 +1,702 @@
+/**
+ * Cairn's verbs. Plain JSON in, plain JSON out; no Forge imports here (adapters hold those), so the
+ * whole thing is unit tested with the adapters mocked.
+ */
+import type {
+  CiResult,
+  EvalContext,
+  GrantConfig,
+  MetricDef,
+  MetricResult,
+  MissingReason,
+  PeriodSpec,
+  Period,
+  ReportModel,
+  ReportRow,
+} from './core/contracts';
+import { check } from './core/ci';
+import { evaluate, unclassified as unclassifiedOf } from './core/engine';
+import { localDate, resolvePeriod } from './core/period';
+import { PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
+import { toAdf } from './core/render/adf';
+import { buildModel, rowLabel } from './core/render/model';
+import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
+import { getPageAdf, listSpaces as listSpacesAdapter, upsertPage } from './adapters/confluence';
+import { CairnError, assertIssueKey, assertProjectKey } from './adapters/errors';
+import {
+  createEpic,
+  createTask,
+  currentUser,
+  ensureParticipantsField,
+  fetchEpicTree,
+  findEpicByLabel,
+  findFieldId,
+  getEpic,
+  getIssueBrief,
+  siteBaseUrl,
+  transitionToCategory,
+  userDisplayName,
+} from './adapters/jira';
+import {
+  getGrant,
+  getPageBinding,
+  getReportLink,
+  getSettings,
+  saveGrant,
+  saveReportLink,
+  savePageBinding,
+  saveSettings,
+  type PageBinding,
+  type ReportLink,
+} from './adapters/store';
+
+export const GAP_LABEL = 'cairn-gap';
+/** Forge resolver calls die at 25 s; stop creating sample issues before that. */
+export const SAMPLE_BUDGET_MS = 18_000;
+const SAMPLE_CONCURRENCY = 4;
+
+export const REASON_TEXT: Record<MissingReason, string> = {
+  noData: 'no data in Jira yet',
+  unmapped: 'no measure defined yet',
+  noValue: 'waiting for a value',
+};
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+const nowIso = (): string => new Date().toISOString();
+
+function safeTimezone(tz: string | undefined): string {
+  if (!tz) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: tz });
+    return tz;
+  } catch {
+    return 'UTC';
+  }
+}
+
+async function settled<T>(p: Promise<T>, fallback: T, onError: (e: unknown) => void): Promise<T> {
+  try {
+    return await p;
+  } catch (e) {
+    onError(e);
+    return fallback;
+  }
+}
+
+/** Run fn over items with at most `limit` in flight. Stops starting new items once `shouldStop()`. */
+async function pool<T>(items: T[], limit: number, fn: (item: T, index: number) => Promise<void>, shouldStop: () => boolean = () => false): Promise<void> {
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < items.length && !shouldStop()) {
+      const i = next++;
+      await fn(items[i] as T, i);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
+function issueUrl(site: string, key: string): string {
+  return `${site}/browse/${key}`;
+}
+
+function requireGrant(grant: GrantConfig | null, epicKey: string): GrantConfig {
+  if (!grant) {
+    throw new CairnError('no_grant', 404, `No Cairn setup for ${epicKey}`, 'Choose your funders in the Cairn panel on this epic first.');
+  }
+  return grant;
+}
+
+function requireFunder(grant: GrantConfig, funderId: string) {
+  const profile = getProfile(funderId);
+  if (!profile || !grant.funderIds.includes(funderId)) {
+    throw new CairnError(
+      'unknown_funder',
+      404,
+      `Funder ${funderId} is not set up for ${grant.epicKey}`,
+      `That funder isn't set up for this epic. Set up: ${grant.funderIds.map((id) => getProfile(id)?.shortName ?? id).join(', ') || 'none yet'}.`,
+    );
+  }
+  return profile;
+}
+
+// ---------------------------------------------------------------------------
+// Instructions: what to log so a line turns green
+// ---------------------------------------------------------------------------
+
+function joinWords(xs: string[], word: 'and' | 'or'): string {
+  if (xs.length <= 1) return xs.join('');
+  return `${xs.slice(0, -1).join(', ')} ${word} ${xs[xs.length - 1]}`;
+}
+
+const CATEGORY_WORDS = { new: 'To Do', indeterminate: 'In Progress', done: 'Done' } as const;
+
+/** "Create a Task under READ-1 labelled assessment and improved, and move it to Done." */
+export function describeLogAction(def: MetricDef | undefined, epicKey: string, periodLabel: string, fallbackLabel = 'this measure'): string {
+  if (!def) {
+    return `Cairn doesn't know how to measure ${fallbackLabel} for ${epicKey} yet. Add it to this epic's measures, then it can be filled from Jira.`;
+  }
+  const src = def.source;
+  if (src.kind === 'manual') {
+    return `Enter a value for ${def.label}: it is a measure someone types in, not one Jira can count.`;
+  }
+  const f = src.filter;
+  const type = f.types && f.types.length > 0 ? (f.types[0] as string) : 'Task';
+  const all = f.labelsAll ?? [];
+  const any = f.labelsAny ?? [];
+  let labels = '';
+  if (all.length > 0) labels = `labelled ${joinWords(all, 'and')}`;
+  if (any.length > 0) labels += `${labels ? ' and one of ' : 'labelled '}${joinWords(any, 'or')}`;
+  let text = `Create a ${type} under ${epicKey}${labels ? ` ${labels}` : ''}`;
+
+  const cats = f.statusCategories ?? [];
+  if (cats.length === 1) {
+    text += `, and move it to ${CATEGORY_WORDS[cats[0] as keyof typeof CATEGORY_WORDS]}`;
+  } else if (cats.length > 1) {
+    text += `, and leave it open (${joinWords(cats.map((c) => CATEGORY_WORDS[c]), 'or')})`;
+  }
+  text += '.';
+
+  if (src.kind === 'field') {
+    text += ` Fill in its ${src.field} field with the number involved.`;
+  } else if (src.kind === 'distinctAssignees') {
+    text += ' Assign it to the person who did the work; Cairn counts the different people.';
+  }
+  if (src.windowOn !== 'none') {
+    text += ` Cairn counts it by the date it is ${src.windowOn === 'resolved' ? 'resolved' : 'created'}, which needs to fall in ${periodLabel}.`;
+  }
+  return text;
+}
+
+// ---------------------------------------------------------------------------
+// Ledger
+// ---------------------------------------------------------------------------
+
+interface Prep {
+  grant: GrantConfig;
+  site: string;
+  timezone: string;
+  today: string;
+  now: string;
+  period: Period;
+  ctx: EvalContext;
+}
+
+async function participantsFieldId(): Promise<string | null> {
+  const settings = await getSettings();
+  if (settings.participantsFieldId) return settings.participantsFieldId;
+  try {
+    const id = await findFieldId(PARTICIPANTS_FIELD);
+    if (id) await saveSettings({ participantsFieldId: id });
+    return id;
+  } catch {
+    return null;
+  }
+}
+
+async function siteClock(): Promise<{ site: string; timezone: string; today: string; now: string; accountId: string }> {
+  const [site, me] = await Promise.all([siteBaseUrl(), currentUser()]);
+  const timezone = safeTimezone(me.timeZone);
+  const now = nowIso();
+  return { site, timezone, today: localDate(now, timezone), now, accountId: me.accountId };
+}
+
+function resolveGrantPeriod(spec: PeriodSpec, today: string): Period {
+  try {
+    return resolvePeriod(spec, today);
+  } catch (e) {
+    if (e instanceof RangeError) {
+      throw new CairnError('invalid_period', 400, e.message, 'The reporting period is not valid. Pick the dates again in the Cairn panel.');
+    }
+    throw e;
+  }
+}
+
+async function prepare(epicKey: string, grant: GrantConfig): Promise<Prep> {
+  const [clock, fieldId] = await Promise.all([siteClock(), participantsFieldId()]);
+  const issues = await fetchEpicTree(epicKey, fieldId ? [fieldId] : [], fieldId ? { [fieldId]: PARTICIPANTS_FIELD } : {});
+  const period = resolveGrantPeriod(grant.period, clock.today);
+  const ctx: EvalContext = { epicKey, issues, period, siteBaseUrl: clock.site, parentJql: 'parent', timezone: clock.timezone };
+  return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx };
+}
+
+function ledgerFor(prep: Prep, funderId: string): ReportModel {
+  const { grant, ctx } = prep;
+  const profile = requireFunder(grant, funderId);
+  const ids = profileMetricIds(profile);
+  const results: Record<string, MetricResult> = {};
+  for (const id of ids) {
+    const r = evaluate(grant.metrics[id], id, ctx, grant.manual[id]);
+    results[id] = { ...r, ownerAccountId: r.ownerAccountId ?? grant.owners[id] ?? null, gapTaskKey: grant.gapTasks[id] ?? null };
+  }
+  // Unclassified is judged against THIS profile's measures only, so a catch-all universal metric on
+  // another profile can't swallow every messy item.
+  const defs = ids.map((id) => grant.metrics[id]).filter((d): d is MetricDef => !!d);
+  return buildModel({
+    grant,
+    profile,
+    results,
+    narratives: {},
+    unclassified: unclassifiedOf(defs, ctx),
+    period: prep.period,
+    generatedAt: prep.now,
+  });
+}
+
+export async function computeLedger(epicKey: string, funderId: string): Promise<ReportModel> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  requireFunder(grant, funderId);
+  return ledgerFor(await prepare(key, grant), funderId);
+}
+
+// ---------------------------------------------------------------------------
+// Missing rows
+// ---------------------------------------------------------------------------
+
+export interface MissingRow {
+  metricId: string;
+  label: string;
+  /** The measure's own name (not the funder's wording). */
+  metricLabel: string;
+  required: boolean;
+  reason: MissingReason;
+  reasonText: string;
+  ownerAccountId: string | null;
+  ownerName: string | null;
+  gapTaskKey: string | null;
+  gapTaskUrl: string | null;
+  suggestion: string;
+}
+
+function missingRowsOf(model: ReportModel, grant: GrantConfig, site: string): MissingRow[] {
+  const rows: ReportRow[] = model.sections.flatMap((s) => s.rows).filter((r) => r.result.status === 'missing');
+  const seen = new Set<string>();
+  const out: MissingRow[] = [];
+  for (const row of rows) {
+    const r = row.result;
+    if (seen.has(r.metricId)) continue;
+    seen.add(r.metricId);
+    const reason: MissingReason = r.reason ?? 'noData';
+    out.push({
+      metricId: r.metricId,
+      label: rowLabel(row),
+      metricLabel: r.label,
+      required: row.item.required,
+      reason,
+      reasonText: REASON_TEXT[reason],
+      ownerAccountId: r.ownerAccountId,
+      ownerName: null,
+      gapTaskKey: r.gapTaskKey,
+      gapTaskUrl: r.gapTaskKey ? issueUrl(site, r.gapTaskKey) : null,
+      suggestion: describeLogAction(grant.metrics[r.metricId], grant.epicKey, model.period.label, rowLabel(row)),
+    });
+  }
+  out.sort((a, b) => Number(b.required) - Number(a.required));
+  return out;
+}
+
+async function nameOwners(rows: MissingRow[]): Promise<void> {
+  const ids = [...new Set(rows.map((r) => r.ownerAccountId).filter((x): x is string => !!x))];
+  const names = new Map<string, string | null>();
+  await Promise.all(ids.map(async (id) => names.set(id, await userDisplayName(id))));
+  for (const r of rows) r.ownerName = r.ownerAccountId ? (names.get(r.ownerAccountId) ?? null) : null;
+}
+
+// ---------------------------------------------------------------------------
+// getState
+// ---------------------------------------------------------------------------
+
+export interface ReadinessState {
+  pct: number;
+  requiredOk: number;
+  requiredTotal: number;
+  unclassifiedCount: number;
+  missing: Array<Pick<MissingRow, 'metricId' | 'label' | 'reason' | 'ownerAccountId' | 'ownerName' | 'gapTaskKey'>>;
+}
+
+export async function getState(epicKey: string) {
+  const key = assertIssueKey(epicKey);
+  const warnings: string[] = [];
+  const [epic, grant, settings, spaces] = await Promise.all([
+    getEpic(key),
+    getGrant(key),
+    getSettings(),
+    settled(listSpacesAdapter(), [], () => warnings.push("Couldn't list Confluence spaces. Check that Cairn can read Confluence.")),
+  ]);
+
+  const profiles = PROFILES.map((p) => ({ id: p.id, name: p.name, shortName: p.shortName }));
+  const base = {
+    epic: { key: epic.key, summary: epic.summary, projectKey: epic.projectKey },
+    profiles,
+    spaces: spaces.map((s) => ({ id: s.id, key: s.key, name: s.name })),
+    isSample: epic.labels.includes(SAMPLE_EPIC_LABEL),
+    lastSpaceId: settings.defaultSpaceId ?? null,
+    warnings,
+  };
+  if (!grant) return { ...base, grant: null, reports: {} as Record<string, ReportLink>, readiness: {} as Record<string, ReadinessState> };
+
+  const prep = await prepare(key, grant);
+  const reports: Record<string, ReportLink> = {};
+  const readiness: Record<string, ReadinessState> = {};
+  await Promise.all(
+    grant.funderIds.map(async (fid) => {
+      const link = await getReportLink(key, fid);
+      if (link) reports[fid] = link;
+    }),
+  );
+  const allMissing: MissingRow[] = [];
+  for (const fid of grant.funderIds) {
+    const model = ledgerFor(prep, fid);
+    const requiredMissing = missingRowsOf(model, grant, prep.site).filter((m) => m.required);
+    allMissing.push(...requiredMissing);
+    readiness[fid] = {
+      pct: model.readiness.pct,
+      requiredOk: model.readiness.requiredOk,
+      requiredTotal: model.readiness.requiredTotal,
+      unclassifiedCount: model.unclassified.count,
+      missing: requiredMissing,
+    };
+  }
+  await nameOwners(allMissing);
+  return {
+    ...base,
+    grant: {
+      epicKey: grant.epicKey,
+      programmeName: grant.programmeName,
+      funderIds: grant.funderIds,
+      period: grant.period,
+      periodLabel: prep.period.label,
+    },
+    reports,
+    readiness,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// setupGrant
+// ---------------------------------------------------------------------------
+
+export interface SetupInput {
+  funderIds: string[];
+  period: PeriodSpec;
+  programmeName?: string;
+}
+
+async function setupGrantInternal(epicKey: string, input: SetupInput, accountDefaults?: { programmeName?: string; today?: string }) {
+  const key = assertIssueKey(epicKey);
+  const funderIds = [...new Set(input.funderIds ?? [])];
+  if (funderIds.length === 0) throw new CairnError('invalid_input', 400, 'No funders chosen', 'Pick at least one funder profile.');
+  for (const id of funderIds) {
+    if (!getProfile(id)) throw new CairnError('unknown_funder', 400, `Unknown funder profile: ${id}`, "That funder profile doesn't exist.");
+  }
+  const clock = accountDefaults?.today ? null : await siteClock();
+  const today = accountDefaults?.today ?? (clock as { today: string }).today;
+  resolveGrantPeriod(input.period, today); // fail loudly on a bad period before saving anything
+
+  const existing = await getGrant(key);
+  let programmeName = input.programmeName?.trim() || existing?.programmeName || accountDefaults?.programmeName;
+  if (!programmeName) programmeName = (await getEpic(key)).summary;
+
+  const fresh = defaultGrantConfig({ epicKey: key, programmeName, funderIds, period: input.period, nowIso: nowIso() });
+  // Keep any customised measure definitions for measures still in use.
+  for (const id of Object.keys(fresh.metrics)) {
+    const kept = existing?.metrics[id];
+    if (kept) fresh.metrics[id] = kept;
+  }
+  fresh.manual = existing?.manual ?? {};
+  fresh.owners = existing?.owners ?? {};
+  fresh.gapTasks = existing?.gapTasks ?? {};
+  await saveGrant(fresh);
+
+  const warnings: string[] = [];
+  const uses = Object.values(fresh.metrics).some((m) => m.source.kind === 'field' && m.source.field === PARTICIPANTS_FIELD);
+  if (uses && !(await participantsFieldId())) {
+    warnings.push(
+      `This site has no number field called "${PARTICIPANTS_FIELD}", so "Children enrolled" will show as missing until one exists.`,
+    );
+  }
+  return { grant: fresh, warnings };
+}
+
+export function setupGrant(epicKey: string, input: SetupInput) {
+  return setupGrantInternal(epicKey, input);
+}
+
+// ---------------------------------------------------------------------------
+// buildReport
+// ---------------------------------------------------------------------------
+
+export async function buildReport(epicKey: string, funderId: string, spaceId?: string | null) {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  requireFunder(grant, funderId);
+  const [prep, link, settings] = await Promise.all([prepare(key, grant), getReportLink(key, funderId), getSettings()]);
+  const model = ledgerFor(prep, funderId);
+
+  const target = spaceId || link?.spaceId || settings.defaultSpaceId;
+  if (!target) throw new CairnError('no_space', 400, 'No space chosen', 'Pick the Confluence space for the report.');
+
+  const adf = toAdf(model, { siteBaseUrl: prep.site });
+  const page = await upsertPage({ spaceId: target, title: model.title, adf, pageId: link?.pageId ?? null });
+
+  await Promise.all([
+    saveReportLink(key, funderId, { pageId: page.pageId, url: page.url, spaceId: target, builtAt: prep.now, fingerprint: model.fingerprint }),
+    savePageBinding(page.pageId, { epicKey: key, funderId }),
+    spaceId && spaceId !== settings.defaultSpaceId ? saveSettings({ defaultSpaceId: spaceId }) : Promise.resolve(),
+  ]);
+  return { pageUrl: page.url, pageId: page.pageId, model, created: page.created };
+}
+
+// ---------------------------------------------------------------------------
+// whatsMissing
+// ---------------------------------------------------------------------------
+
+export async function whatsMissing(epicKey: string, funderId?: string | null) {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const ids = funderId ? [funderId] : grant.funderIds;
+  for (const id of ids) requireFunder(grant, id);
+  const prep = await prepare(key, grant);
+  const funders = [];
+  const every: MissingRow[] = [];
+  for (const id of ids) {
+    const model = ledgerFor(prep, id);
+    const missing = missingRowsOf(model, grant, prep.site);
+    every.push(...missing);
+    funders.push({
+      funderId: id,
+      name: model.funder.name,
+      shortName: model.funder.shortName,
+      periodLabel: model.period.label,
+      pct: model.readiness.pct,
+      requiredOk: model.readiness.requiredOk,
+      requiredTotal: model.readiness.requiredTotal,
+      missing,
+    });
+  }
+  await nameOwners(every);
+  return { epicKey: key, programmeName: grant.programmeName, funders };
+}
+
+// ---------------------------------------------------------------------------
+// createGapTask
+// ---------------------------------------------------------------------------
+
+export async function createGapTask(epicKey: string, funderId: string, metricId: string, assigneeAccountId?: string | null) {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const profile = requireFunder(grant, funderId);
+  const item = profile.sections.flatMap((s) => s.items).find((i) => i.kind === 'metric' && i.metricId === metricId);
+  if (!item || item.kind !== 'metric') {
+    throw new CairnError('invalid_input', 400, `${metricId} is not in ${funderId}`, "That measure isn't part of this funder's report.");
+  }
+  const site = await siteBaseUrl();
+
+  // One open gap task per measure: a second click returns the first.
+  const existingKey = grant.gapTasks[metricId];
+  if (existingKey) {
+    const brief = await getIssueBrief(existingKey);
+    if (brief && brief.statusCategory !== 'done') {
+      return { issueKey: existingKey, issueUrl: issueUrl(site, existingKey), created: false, assigneeAccountId: grant.owners[metricId] ?? null, summary: null as string | null };
+    }
+  }
+
+  const [epic, clock] = await Promise.all([getEpic(key), siteClock()]);
+  const period = resolveGrantPeriod(grant.period, clock.today);
+  const def = grant.metrics[metricId];
+  const label = item.label ?? def?.label ?? metricId;
+  const assignee = assigneeAccountId || grant.owners[metricId] || null;
+  const summary = `Cairn: log ${label} for ${profile.shortName}`;
+  const description = [
+    `Cairn needs this to finish the ${profile.shortName} report for ${grant.programmeName}.`,
+    `Missing: ${label}.`,
+    `What to log: ${describeLogAction(def, key, period.label, label)}`,
+    `When it's logged, rebuild the report from the Cairn panel on ${key} and this line turns green.`,
+  ].join('\n');
+
+  const created = await createTask({
+    projectKey: epic.projectKey,
+    epicKey: key,
+    summary,
+    assigneeAccountId: assignee,
+    descriptionText: description,
+    labels: [GAP_LABEL],
+  });
+
+  const next: GrantConfig = {
+    ...grant,
+    gapTasks: { ...grant.gapTasks, [metricId]: created.key },
+    owners: assigneeAccountId ? { ...grant.owners, [metricId]: assigneeAccountId } : grant.owners,
+    updatedAt: nowIso(),
+  };
+  await saveGrant(next);
+  return { issueKey: created.key, issueUrl: issueUrl(site, created.key), created: true, assigneeAccountId: created.assigneeSet ? assignee : null, summary };
+}
+
+// ---------------------------------------------------------------------------
+// ciCheck
+// ---------------------------------------------------------------------------
+
+export type CiCheckResponse = CiResult & { binding: PageBinding | null; pageTitle?: string };
+
+export async function ciCheck(pageId: string): Promise<CiCheckResponse> {
+  const binding = await getPageBinding(pageId);
+  const checkedAt = nowIso();
+  if (!binding) {
+    return { status: 'unknown', checked: 0, mismatches: 0, rows: [], checkedAt, summary: "This page wasn't built by Cairn.", binding: null };
+  }
+  const [ledger, page] = await Promise.all([computeLedger(binding.epicKey, binding.funderId), getPageAdf(pageId)]);
+  const result = check({ pageAdf: page.adf, ledger, checkedAt });
+  return { ...result, binding, pageTitle: page.title };
+}
+
+// ---------------------------------------------------------------------------
+// Sample programme
+// ---------------------------------------------------------------------------
+
+const SAMPLE_FUNDERS = ['community_foundation', 'city_council', 'generic'];
+
+interface SampleRun {
+  created: number;
+  warnings: string[];
+}
+
+async function createSampleTasks(
+  tasks: SampleTask[],
+  o: { projectKey: string; epicKey: string; accountId: string; fieldId: string | null; started: number },
+): Promise<SampleRun> {
+  let created = 0;
+  let failures = 0;
+  let participantsRefused = 0;
+  let transitionFailed = 0;
+  let firstError: string | null = null;
+  const stop = () => failures >= 5 || Date.now() - o.started > SAMPLE_BUDGET_MS;
+
+  await pool(
+    tasks,
+    SAMPLE_CONCURRENCY,
+    async (t) => {
+      try {
+        const made = await createTask({
+          projectKey: o.projectKey,
+          epicKey: o.epicKey,
+          summary: t.summary,
+          descriptionText: t.description,
+          labels: t.labels,
+          assigneeAccountId: t.assigneeRole ? o.accountId : null,
+          participants: o.fieldId && t.participants !== null ? { fieldId: o.fieldId, value: t.participants } : null,
+        });
+        created++;
+        if (o.fieldId && t.participants !== null && !made.participantsSet) participantsRefused++;
+        if (t.statusCategory !== 'new') {
+          try {
+            if (!(await transitionToCategory(made.key, t.statusCategory))) transitionFailed++;
+          } catch {
+            transitionFailed++;
+          }
+        }
+      } catch (e) {
+        failures++;
+        firstError = firstError ?? (e instanceof Error ? e.message : String(e));
+      }
+    },
+    stop,
+  );
+
+  const warnings: string[] = [];
+  if (created < tasks.length) {
+    warnings.push(
+      failures >= 5
+        ? `Stopped after repeated errors (${firstError}). Created ${created} of ${tasks.length} sample items.`
+        : `Ran out of time: created ${created} of ${tasks.length} sample items.`,
+    );
+  }
+  if (participantsRefused > 0) {
+    warnings.push(
+      `Jira wouldn't accept the "${PARTICIPANTS_FIELD}" field on ${participantsRefused} sample items (it isn't on this project's create screen), so "Children enrolled" will be incomplete.`,
+    );
+  }
+  if (transitionFailed > 0) warnings.push(`${transitionFailed} sample items couldn't be moved to their target status.`);
+  return { created, warnings };
+}
+
+export async function loadSample(projectKey: string) {
+  const started = Date.now();
+  const pk = assertProjectKey(projectKey);
+  const existing = await findEpicByLabel(pk, SAMPLE_EPIC_LABEL);
+  const clock = await siteClock();
+  const setup = (epicKey: string) =>
+    setupGrantInternal(
+      epicKey,
+      { funderIds: SAMPLE_FUNDERS, period: samplePeriod(clock.today), programmeName: SAMPLE_PROGRAMME_NAME },
+      { today: clock.today },
+    );
+
+  if (existing) {
+    const warnings: string[] = [];
+    if (!(await getGrant(existing.key))) warnings.push(...(await setup(existing.key)).warnings);
+    return { epicKey: existing.key, created: false, warnings };
+  }
+
+  const warnings: string[] = [];
+  const fieldId = await ensureParticipantsField();
+  if (fieldId) await saveSettings({ participantsFieldId: fieldId });
+  else {
+    warnings.push(
+      `Couldn't create the "${PARTICIPANTS_FIELD}" number field (it needs a Jira admin). "Children enrolled" will show as missing until it exists.`,
+    );
+  }
+
+  const epic = await createEpic({
+    projectKey: pk,
+    summary: SAMPLE_PROGRAMME.epic.summary,
+    descriptionText: SAMPLE_PROGRAMME.epic.description,
+    labels: SAMPLE_PROGRAMME.epic.labels,
+  });
+  const run = await createSampleTasks(SAMPLE_PROGRAMME.tasks, { projectKey: pk, epicKey: epic.key, accountId: clock.accountId, fieldId, started });
+  warnings.push(...run.warnings);
+  try {
+    const setupWarnings = (await setup(epic.key)).warnings;
+    if (fieldId) warnings.push(...setupWarnings); // without the field, the warning above already says it
+  } catch (e) {
+    warnings.push(`Sample items were created, but setting up the funders failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return { epicKey: epic.key, created: true, warnings };
+}
+
+export async function fillSampleGap(epicKey: string) {
+  const started = Date.now();
+  const key = assertIssueKey(epicKey);
+  const epic = await getEpic(key);
+  if (!epic.labels.includes(SAMPLE_EPIC_LABEL)) {
+    throw new CairnError('not_sample', 400, `${key} is not a sample epic`, 'This button only works on the sample programme.');
+  }
+  const clock = await siteClock();
+  const tree = await fetchEpicTree(key, [], {});
+  const already = tree.some((i) => i.labels.includes('assessment') && i.labels.includes('improved'));
+  if (already) return { epicKey: key, created: 0, warnings: ['The reading assessments are already logged.'] };
+
+  const run = await createSampleTasks(SAMPLE_GAP_FILL, { projectKey: epic.projectKey, epicKey: key, accountId: clock.accountId, fieldId: null, started });
+  const warnings = [...run.warnings];
+
+  // Close the gap task(s) the demo created, as the person who logged the work would.
+  const grant = await getGrant(key);
+  if (grant) {
+    for (const gapKey of Object.values(grant.gapTasks)) {
+      try {
+        await transitionToCategory(gapKey, 'done');
+      } catch {
+        warnings.push(`Couldn't close ${gapKey}.`);
+      }
+    }
+  }
+  return { epicKey: key, created: run.created, warnings };
+}
+
+export async function listSpaces() {
+  const spaces = await listSpacesAdapter();
+  return { spaces: spaces.map((s) => ({ id: s.id, key: s.key, name: s.name })) };
+}

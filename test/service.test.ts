@@ -1,0 +1,476 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GrantConfig, IssueLite, StatusCategory } from '../src/core/contracts';
+import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, type SampleTask } from '../src/core/sample';
+
+const SITE = 'https://reading-buddies.atlassian.net';
+const EPIC = 'READ-1';
+const NOW_ISO = '2026-12-09T06:30:00.000Z'; // 12:00 in Asia/Kolkata, 9 Dec 2026
+const NOW_JIRA = '2026-12-09T12:00:00.000+0530';
+
+// ---- in-memory fakes behind the adapter mocks ---------------------------------------------------
+
+const db = {
+  kv: new Map<string, unknown>(),
+  issues: [] as IssueLite[],
+  epicLabels: [] as string[],
+  sampleEpic: null as { key: string; summary: string } | null,
+  pages: new Map<string, { title: string; adf: unknown }>(),
+  nextPage: 100,
+  nextIssue: 200,
+  inFlight: 0,
+  maxInFlight: 0,
+  gapStatus: 'indeterminate' as StatusCategory,
+};
+
+const m = vi.hoisted(() => ({
+  fetchEpicTree: vi.fn(),
+  createTask: vi.fn(),
+  createEpic: vi.fn(),
+  transitionToCategory: vi.fn(),
+  ensureParticipantsField: vi.fn(),
+  findEpicByLabel: vi.fn(),
+  getIssueBrief: vi.fn(),
+  getEpic: vi.fn(),
+  upsertPage: vi.fn(),
+  getPageAdf: vi.fn(),
+  listSpaces: vi.fn(),
+}));
+
+vi.mock('../src/adapters/jira', () => ({
+  siteBaseUrl: async () => SITE,
+  currentUser: async () => ({ accountId: 'acct-me', displayName: 'Tendai', timeZone: 'Asia/Kolkata' }),
+  userDisplayName: async (id: string) => (id === 'acct-amara' ? 'Amara' : null),
+  findFieldId: async () => 'customfield_10042',
+  fetchEpicTree: m.fetchEpicTree,
+  createTask: m.createTask,
+  createEpic: m.createEpic,
+  transitionToCategory: m.transitionToCategory,
+  ensureParticipantsField: m.ensureParticipantsField,
+  findEpicByLabel: m.findEpicByLabel,
+  getIssueBrief: m.getIssueBrief,
+  getEpic: m.getEpic,
+}));
+vi.mock('../src/adapters/confluence', () => ({
+  listSpaces: m.listSpaces,
+  upsertPage: m.upsertPage,
+  getPageAdf: m.getPageAdf,
+}));
+vi.mock('../src/adapters/store', () => ({
+  getGrant: async (k: string) => db.kv.get(`grant:${k}`) ?? null,
+  saveGrant: async (g: GrantConfig) => void db.kv.set(`grant:${g.epicKey}`, structuredClone(g)),
+  getReportLink: async (e: string, f: string) => db.kv.get(`link:${e}:${f}`) ?? null,
+  saveReportLink: async (e: string, f: string, l: unknown) => void db.kv.set(`link:${e}:${f}`, l),
+  getPageBinding: async (p: string) => db.kv.get(`bind:${p}`) ?? null,
+  savePageBinding: async (p: string, b: unknown) => void db.kv.set(`bind:${p}`, b),
+  getSettings: async () => (db.kv.get('settings') as object) ?? {},
+  saveSettings: async (patch: object) => {
+    const next = { ...((db.kv.get('settings') as object) ?? {}), ...patch };
+    db.kv.set('settings', next);
+    return next;
+  },
+}));
+
+import * as service from '../src/service';
+import { toAdf } from '../src/core/render/adf';
+import { build, missing } from '../src/actions';
+import { resolver } from '../src/index';
+
+function toIssues(tasks: SampleTask[], startAt: number): IssueLite[] {
+  return tasks.map((t, i) => {
+    const n = startAt + i;
+    return {
+      id: String(10000 + n),
+      key: `READ-${n}`,
+      summary: t.summary,
+      type: 'Task',
+      status: t.statusCategory === 'done' ? 'Done' : 'To Do',
+      statusCategory: t.statusCategory,
+      created: NOW_JIRA,
+      resolved: t.statusCategory === 'done' ? NOW_JIRA : null,
+      labels: t.labels,
+      assigneeAccountId: t.assigneeRole ? 'acct-me' : null,
+      assigneeName: t.assigneeRole ? 'Tendai' : null,
+      parentKey: EPIC,
+      fields: { Participants: t.participants },
+    };
+  });
+}
+
+const SETUP = { programmeName: 'Reading Buddies', funderIds: ['community_foundation', 'city_council', 'generic'], period: { kind: 'grantToDate' as const, start: '2026-12-08' } };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(NOW_ISO));
+  db.kv.clear();
+  db.pages.clear();
+  db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+  db.epicLabels = [];
+  db.sampleEpic = null;
+  db.nextPage = 100;
+  db.nextIssue = 200;
+  db.inFlight = 0;
+  db.maxInFlight = 0;
+  db.gapStatus = 'indeterminate';
+  for (const fn of Object.values(m)) fn.mockReset();
+
+  m.fetchEpicTree.mockImplementation(async () => db.issues);
+  m.getEpic.mockImplementation(async (key: string) => ({ key, summary: 'Reading Buddies: Autumn term', projectKey: 'READ', labels: db.epicLabels, issueType: 'Epic' }));
+  m.listSpaces.mockResolvedValue([{ id: '9', key: 'LIT', name: 'Literacy', type: 'global' }]);
+  m.getIssueBrief.mockImplementation(async (key: string) => ({ key, statusCategory: db.gapStatus }));
+  m.ensureParticipantsField.mockResolvedValue('customfield_10042');
+  m.findEpicByLabel.mockImplementation(async () => db.sampleEpic);
+  m.createEpic.mockImplementation(async () => ({ key: 'READ-1', id: '1', participantsSet: false, assigneeSet: false }));
+  m.createTask.mockImplementation(async (input: { participants?: unknown; assigneeAccountId?: string | null }) => {
+    db.inFlight++;
+    db.maxInFlight = Math.max(db.maxInFlight, db.inFlight);
+    await new Promise((r) => setTimeout(r, 1));
+    db.inFlight--;
+    return { key: `READ-${db.nextIssue++}`, id: 'x', participantsSet: !!input.participants, assigneeSet: !!input.assigneeAccountId };
+  });
+  m.transitionToCategory.mockResolvedValue(true);
+  m.upsertPage.mockImplementation(async (i: { pageId?: string | null; title: string; adf: unknown }) => {
+    const created = !i.pageId;
+    const id = i.pageId ?? String(db.nextPage++);
+    db.pages.set(id, { title: i.title, adf: i.adf });
+    return { pageId: id, url: `${SITE}/wiki/spaces/LIT/pages/${id}`, title: i.title, version: 1, created };
+  });
+  m.getPageAdf.mockImplementation(async (id: string) => ({ adf: db.pages.get(id)?.adf, title: db.pages.get(id)?.title ?? '', version: 1, url: '', spaceId: '9' }));
+});
+
+afterEach(() => vi.useRealTimers());
+
+describe('computeLedger on the sample programme', () => {
+  it('reads Participants through the alias and finds 214 children enrolled', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    expect(m.fetchEpicTree).toHaveBeenCalledWith(EPIC, ['customfield_10042'], { customfield_10042: 'Participants' });
+    const row = model.sections.flatMap((s) => s.rows).find((r) => r.result.metricId === 'children_enrolled')!;
+    expect(row.result.value).toBe(214);
+    expect(row.result.evidence.url).toContain(`${SITE}/issues/?jql=`);
+    expect(model.title).toMatch(/^Reading Buddies: Community Foundation report, /);
+  });
+
+  it('shows reading-level gains missing before the gap fill and ok after', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const before = await service.computeLedger(EPIC, 'community_foundation');
+    const gains = (mm: typeof before) => mm.sections.flatMap((s) => s.rows).find((r) => r.result.metricId === 'reading_level_gains')!.result;
+    expect(gains(before).status).toBe('missing');
+    expect(before.readiness.missing.map((r) => r.metricId)).toEqual(['reading_level_gains']);
+
+    db.issues = [...db.issues, ...toIssues(SAMPLE_GAP_FILL, 200)];
+    const after = await service.computeLedger(EPIC, 'community_foundation');
+    expect(gains(after).status).toBe('ok');
+    expect(gains(after).value).toBe(4);
+  });
+
+  it('fills owner and gap task from the grant, and judges unclassified against this profile only', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    grant.owners.reading_level_gains = 'acct-amara';
+    grant.gapTasks.reading_level_gains = 'READ-77';
+    db.kv.set(`grant:${EPIC}`, grant);
+
+    const cf = await service.computeLedger(EPIC, 'community_foundation');
+    const r = cf.readiness.missing[0]!;
+    expect(r.ownerAccountId).toBe('acct-amara');
+    expect(r.gapTaskKey).toBe('READ-77');
+    expect(cf.unclassified.count).toBeGreaterThan(0);
+
+    const generic = await service.computeLedger(EPIC, 'generic');
+    expect(generic.unclassified.count).toBe(0); // universal metrics cover every direct child
+  });
+
+  it('rejects a funder that is not set up, and an epic with no grant', async () => {
+    await expect(service.computeLedger(EPIC, 'community_foundation')).rejects.toMatchObject({ code: 'no_grant' });
+    await service.setupGrant(EPIC, { ...SETUP, funderIds: ['generic'] });
+    await expect(service.computeLedger(EPIC, 'city_council')).rejects.toMatchObject({ code: 'unknown_funder' });
+  });
+});
+
+describe('setupGrant', () => {
+  it('preserves manual values, owners and gap tasks on re-setup', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const g = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    g.owners.sessions_delivered = 'acct-amara';
+    g.gapTasks.reading_level_gains = 'READ-9';
+    g.manual.x = { value: 3, ownerAccountId: null, evidenceUrl: null, note: null, updatedAt: NOW_ISO };
+    db.kv.set(`grant:${EPIC}`, g);
+    const { grant } = await service.setupGrant(EPIC, { funderIds: ['community_foundation'], period: SETUP.period });
+    expect(grant.owners.sessions_delivered).toBe('acct-amara');
+    expect(grant.gapTasks.reading_level_gains).toBe('READ-9');
+    expect(grant.manual.x?.value).toBe(3);
+    expect(grant.funderIds).toEqual(['community_foundation']);
+  });
+
+  it('rejects unknown funders and impossible periods', async () => {
+    await expect(service.setupGrant(EPIC, { funderIds: ['nope'], period: SETUP.period })).rejects.toMatchObject({ code: 'unknown_funder' });
+    await expect(service.setupGrant(EPIC, { funderIds: ['generic'], period: { kind: 'fixed', from: '2026-12-09', to: '2026-01-01' } })).rejects.toMatchObject({ code: 'invalid_period' });
+  });
+});
+
+describe('getState', () => {
+  it('returns null grant with profiles and spaces before setup', async () => {
+    const s = await service.getState(EPIC);
+    expect(s.grant).toBeNull();
+    expect(s.profiles.map((p) => p.id)).toContain('community_foundation');
+    expect(s.spaces).toEqual([{ id: '9', key: 'LIT', name: 'Literacy' }]);
+  });
+
+  it('computes readiness live per funder and survives a spaces failure', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.listSpaces.mockRejectedValue(new Error('403'));
+    const s = await service.getState(EPIC);
+    expect(s.spaces).toEqual([]);
+    expect(s.warnings.length).toBe(1);
+    expect(s.readiness.community_foundation).toMatchObject({ requiredOk: 3, requiredTotal: 4 });
+    expect(s.readiness.community_foundation?.missing[0]).toMatchObject({ metricId: 'reading_level_gains' });
+    expect(s.readiness.generic?.pct).toBe(100);
+  });
+});
+
+describe('buildReport', () => {
+  it('creates, then updates the same page in place and records the binding', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const first = await service.buildReport(EPIC, 'community_foundation', '9');
+    expect(first.created).toBe(true);
+    expect(db.kv.get(`bind:${first.pageId}`)).toEqual({ epicKey: EPIC, funderId: 'community_foundation' });
+    expect((db.kv.get('settings') as { defaultSpaceId: string }).defaultSpaceId).toBe('9');
+
+    const second = await service.buildReport(EPIC, 'community_foundation');
+    expect(second.created).toBe(false);
+    expect(second.pageId).toBe(first.pageId);
+    expect(m.upsertPage).toHaveBeenLastCalledWith(expect.objectContaining({ pageId: first.pageId, spaceId: '9' }));
+    expect(db.kv.get(`link:${EPIC}:community_foundation`)).toMatchObject({ pageId: first.pageId, spaceId: '9', fingerprint: first.model.fingerprint });
+  });
+
+  it('asks for a space when none was ever chosen', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await expect(service.buildReport(EPIC, 'generic')).rejects.toMatchObject({ code: 'no_space' });
+    expect(m.upsertPage).not.toHaveBeenCalled();
+  });
+});
+
+describe('ciCheck', () => {
+  it("says so when the page wasn't built by Cairn", async () => {
+    const r = await service.ciCheck('555');
+    expect(r).toMatchObject({ status: 'unknown', summary: "This page wasn't built by Cairn.", binding: null });
+    expect(m.getPageAdf).not.toHaveBeenCalled();
+  });
+
+  it('passes on an untouched page and fails when a number is typed over', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const { pageId } = await service.buildReport(EPIC, 'community_foundation', '9');
+    expect((await service.ciCheck(pageId)).status).toBe('pass');
+
+    const doc = JSON.parse(JSON.stringify(db.pages.get(pageId)!.adf));
+    let edited = false;
+    const walk = (n: any): void => {
+      if (n?.type === 'text' && !edited && n.marks?.some((k: any) => String(k.attrs?.href).includes('cairnMetric=children_enrolled'))) {
+        n.text = n.text.replace(/[\d,.]+/, '250');
+        edited = true;
+      }
+      (n?.content ?? []).forEach(walk);
+    };
+    walk(doc);
+    expect(edited).toBe(true);
+    db.pages.set(pageId, { title: 'x', adf: doc });
+    const bad = await service.ciCheck(pageId);
+    expect(bad.status).toBe('fail');
+    expect(bad.rows.find((r) => r.metricId === 'children_enrolled')).toMatchObject({ status: 'mismatch', pageValue: 250, ledgerValue: 214 });
+    expect(bad.summary).toContain('250');
+  });
+});
+
+describe('createGapTask', () => {
+  it('files a labelled task whose description says exactly what to log', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const r = await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains', 'acct-amara');
+    expect(r.created).toBe(true);
+    const input = m.createTask.mock.calls[0]![0];
+    expect(input).toMatchObject({ projectKey: 'READ', epicKey: EPIC, labels: ['cairn-gap'], assigneeAccountId: 'acct-amara' });
+    expect(input.summary).toBe('Cairn: log Children who improved their reading level for Community Foundation');
+    expect(input.descriptionText).toContain('Create a Task under READ-1 labelled assessment and improved, and move it to Done.');
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    expect(grant.gapTasks.reading_level_gains).toBe(r.issueKey);
+    expect(grant.owners.reading_level_gains).toBe('acct-amara');
+  });
+
+  it('returns the open task instead of filing a duplicate, but files a new one if the old is done', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const a = await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains');
+    const b = await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains');
+    expect(b).toMatchObject({ created: false, issueKey: a.issueKey });
+    expect(m.createTask).toHaveBeenCalledTimes(1);
+    db.gapStatus = 'done';
+    const c = await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains');
+    expect(c.created).toBe(true);
+    expect(c.issueKey).not.toBe(a.issueKey);
+  });
+
+  it('rejects a measure that is not in the funder profile', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await expect(service.createGapTask(EPIC, 'generic', 'reading_level_gains')).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});
+
+describe('whatsMissing', () => {
+  it('lists the missing row with reason, owner name, gap task and a suggestion', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains', 'acct-amara');
+    const r = await service.whatsMissing(EPIC, 'community_foundation');
+    const row = r.funders[0]!.missing.find((x) => x.metricId === 'reading_level_gains')!;
+    expect(row).toMatchObject({ required: true, reason: 'noData', ownerName: 'Amara', metricLabel: 'Reading-level gains' });
+    expect(row.gapTaskUrl).toBe(`${SITE}/browse/${row.gapTaskKey}`);
+    expect(row.suggestion).toContain('labelled assessment and improved');
+  });
+});
+
+describe('loadSample', () => {
+  it('returns the existing sample epic without creating anything', async () => {
+    db.sampleEpic = { key: 'READ-1', summary: 'x' };
+    const r = await service.loadSample('READ');
+    expect(r).toEqual({ epicKey: 'READ-1', created: false, warnings: [] });
+    expect(m.createEpic).not.toHaveBeenCalled();
+    expect(m.createTask).not.toHaveBeenCalled();
+    expect(db.kv.get('grant:READ-1')).toBeTruthy(); // grant repaired if it was missing
+  });
+
+  it('creates the epic and every task, sets targets, sets up three funders, keeps concurrency <= 4', async () => {
+    const r = await service.loadSample('READ');
+    expect(r).toMatchObject({ epicKey: 'READ-1', created: true, warnings: [] });
+    expect(m.createEpic).toHaveBeenCalledWith(expect.objectContaining({ labels: [SAMPLE_EPIC_LABEL] }));
+    expect(m.createTask).toHaveBeenCalledTimes(SAMPLE_PROGRAMME.tasks.length);
+    const notNew = SAMPLE_PROGRAMME.tasks.filter((t) => t.statusCategory !== 'new').length;
+    expect(m.transitionToCategory).toHaveBeenCalledTimes(notNew);
+    const enrol = m.createTask.mock.calls.map((c) => c[0]).find((i: any) => i.summary.startsWith('Enrolment: Greenfield Junior School, Year 3'));
+    expect(enrol.participants).toEqual({ fieldId: 'customfield_10042', value: 24 });
+    expect(enrol.assigneeAccountId).toBe('acct-me');
+    expect(db.maxInFlight).toBeLessThanOrEqual(4);
+    expect(db.maxInFlight).toBeGreaterThan(1);
+    expect((db.kv.get('grant:READ-1') as GrantConfig).funderIds).toEqual(['community_foundation', 'city_council', 'generic']);
+  });
+
+  it('warns, but still loads, when the Participants field cannot be created', async () => {
+    m.ensureParticipantsField.mockResolvedValue(null);
+    const r = await service.loadSample('READ');
+    expect(r.created).toBe(true);
+    expect(r.warnings.join(' ')).toContain('Participants');
+    expect(m.createTask.mock.calls.every((c) => c[0].participants === null)).toBe(true);
+  });
+
+  it('stops after repeated failures instead of hammering Jira', async () => {
+    m.createTask.mockRejectedValue(new Error('boom'));
+    const r = await service.loadSample('READ');
+    expect(m.createTask.mock.calls.length).toBeLessThan(15);
+    expect(r.warnings.join(' ')).toContain('Stopped after repeated errors');
+  });
+});
+
+describe('fillSampleGap', () => {
+  it('creates the four assessment tasks, closes open gap tasks, and is idempotent', async () => {
+    db.epicLabels = [SAMPLE_EPIC_LABEL];
+    await service.setupGrant(EPIC, SETUP);
+    await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains');
+    const gapKey = (db.kv.get(`grant:${EPIC}`) as GrantConfig).gapTasks.reading_level_gains!;
+    m.createTask.mockClear();
+
+    const r = await service.fillSampleGap(EPIC);
+    expect(r.created).toBe(SAMPLE_GAP_FILL.length);
+    expect(m.createTask.mock.calls.every((c) => c[0].labels.includes('improved'))).toBe(true);
+    expect(m.transitionToCategory).toHaveBeenCalledWith(gapKey, 'done');
+
+    db.issues = [...db.issues, ...toIssues(SAMPLE_GAP_FILL, 300)];
+    expect((await service.fillSampleGap(EPIC)).created).toBe(0);
+  });
+
+  it('refuses on a real epic', async () => {
+    await expect(service.fillSampleGap(EPIC)).rejects.toMatchObject({ code: 'not_sample' });
+  });
+});
+
+describe('resolver', () => {
+  const call = (functionKey: string, payload: unknown, extension: unknown = {}) =>
+    (resolver as any)({ call: { functionKey, payload }, context: { extension } }) as Promise<any>;
+
+  it('wraps success as { ok: true, ...data } and takes the epic from the issue context', async () => {
+    const r = await call('getState', {}, { issue: { key: EPIC } });
+    expect(r).toMatchObject({ ok: true, grant: null });
+    expect(m.getEpic).toHaveBeenCalledWith(EPIC);
+  });
+
+  it('wraps CairnError as { ok: false, error: { code, message, hint } }', async () => {
+    const r = await call('buildReport', { epicKey: EPIC, funderId: 'generic' });
+    expect(r).toEqual({ ok: false, error: { code: 'NO_GRANT', message: expect.any(String), hint: expect.stringContaining('Cairn panel') } });
+  });
+
+  it('wraps unexpected errors without leaking a stack and with a hint', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    m.getEpic.mockRejectedValue(new TypeError('x is undefined'));
+    const r = await call('getState', { epicKey: EPIC });
+    expect(r.ok).toBe(false);
+    expect(r.error.code).toBe('INTERNAL');
+    expect(r.error.hint).toBeTruthy();
+    expect(r.error.stack).toBeUndefined();
+    spy.mockRestore();
+  });
+
+  it('rejects a missing epic and a hallucinated key before touching Jira', async () => {
+    expect((await call('getState', {})).error.code).toBe('INVALID_INPUT');
+    expect((await call('getState', { epicKey: 'x" OR 1=1' })).error.code).toBe('INVALID_INPUT');
+    expect(m.getEpic).not.toHaveBeenCalled();
+  });
+
+  it('answers ciCheck for a page Cairn did not build with NOT_A_CAIRN_PAGE, using the byline page id', async () => {
+    const r = await call('ciCheck', {}, { content: { id: '777' } });
+    expect(r).toMatchObject({ ok: false, error: { code: 'NOT_A_CAIRN_PAGE' } });
+  });
+
+  it('spreads the CiResult into the ciCheck reply for a Cairn page', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const { pageId } = await service.buildReport(EPIC, 'generic', '9');
+    const r = await call('ciCheck', {}, { content: { id: pageId } });
+    expect(r).toMatchObject({ ok: true, status: 'pass' });
+    expect(Array.isArray(r.rows)).toBe(true);
+  });
+
+  it('returns key and url from createGapTask for the panel, and a trimmed buildReport reply', async () => {
+    await call('setupGrant', { epicKey: EPIC, ...SETUP, programmeName: 'Reading Buddies' });
+    const g = await call('createGapTask', { epicKey: EPIC, funderId: 'community_foundation', metricId: 'reading_level_gains' });
+    expect(g).toMatchObject({ ok: true, key: expect.stringMatching(/^READ-/), url: expect.stringContaining('/browse/READ-') });
+    const b = await call('buildReport', { epicKey: EPIC, funderId: 'community_foundation', spaceId: '9' });
+    expect(b).toMatchObject({ ok: true, created: true, pageUrl: expect.any(String), readiness: { requiredTotal: 4 } });
+    expect(b.model).toBeUndefined();
+  });
+});
+
+describe('Rovo actions', () => {
+  it('build: one short markdown message with the headline, missing list and evidence links', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.buildReport(EPIC, 'community_foundation', '9'); // remembers the space
+    const text = await build({ epicKey: EPIC, funderId: 'Community Foundation' });
+    expect(text).toMatch(/^Refreshed ‘Reading Buddies: Community Foundation report, .+’: https:\/\/.+\. 3 of 4 required measures ready\. Missing: Reading-level gains \(no data in Jira yet\)\./);
+    expect(text).toContain('- Children enrolled this quarter: 214 children ([evidence](');
+    expect(text.length).toBeLessThanOrEqual(1500);
+  });
+
+  it('build: asks which funder when several are set up and none was named', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    expect(await build({ epicKey: EPIC })).toContain('Which funder?');
+  });
+
+  it('build and missing: explain when the epic is not set up, and tell the user to pick a space', async () => {
+    expect(await build({ epicKey: EPIC, funderId: 'generic' })).toContain("isn't set up");
+    await service.setupGrant(EPIC, SETUP);
+    expect(await build({ epicKey: EPIC, funderId: 'generic' })).toContain('no Confluence space is chosen');
+  });
+
+  it('missing: names the owner and the fix, and stays under the length cap', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains', 'acct-amara');
+    const text = await missing({ epicKey: EPIC });
+    expect(text).toContain('Reading-level gains: no data in Jira yet. Owner: Amara.');
+    expect(text).toContain('Create a Task under READ-1 labelled assessment and improved');
+    expect(text).toContain('**City Council**');
+    expect(text.length).toBeLessThanOrEqual(1500);
+  });
+});

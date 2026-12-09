@@ -1,0 +1,133 @@
+/**
+ * Forge resolver: the only thing the issue panel and the Report CI byline talk to.
+ * Every reply is { ok: true, ...data } or { ok: false, error: { code, message, hint } }.
+ * The epic comes from the issue-panel context when present, the page from the byline context.
+ */
+import Resolver from '@forge/resolver';
+import { CairnError, isCairnError } from './adapters/errors';
+import {
+  buildReport,
+  ciCheck,
+  createGapTask,
+  fillSampleGap,
+  getState,
+  listSpaces,
+  loadSample,
+  setupGrant,
+  whatsMissing,
+} from './service';
+
+interface Req {
+  payload?: Record<string, any>;
+  context?: { extension?: { issue?: { key?: string }; content?: { id?: string }; project?: { key?: string } } };
+}
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  hint: string;
+}
+
+export function toErrorBody(e: unknown): ApiErrorBody {
+  if (isCairnError(e)) {
+    const ce = e as CairnError;
+    return { code: String(ce.code).toUpperCase(), message: ce.message, hint: ce.hint };
+  }
+  if (e instanceof RangeError) {
+    return { code: 'INVALID_PERIOD', message: e.message, hint: 'The reporting period is not valid. Pick the dates again.' };
+  }
+  console.error('cairn: unexpected error', e);
+  return {
+    code: 'INTERNAL',
+    message: e instanceof Error ? e.message : 'Unexpected error',
+    hint: 'Something went wrong on our side. Try again; nothing was changed unless you saw a confirmation.',
+  };
+}
+
+type Handler = (req: Req) => Promise<Record<string, unknown>>;
+
+function wrap(fn: Handler): (req: Req) => Promise<Record<string, unknown>> {
+  return async (req) => {
+    try {
+      return { ok: true, ...(await fn(req ?? {})) };
+    } catch (e) {
+      return { ok: false, error: toErrorBody(e) };
+    }
+  };
+}
+
+const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+
+function epicKeyOf(req: Req): string {
+  const key = req.context?.extension?.issue?.key ?? str(req.payload?.epicKey);
+  if (!key) throw new CairnError('invalid_input', 400, 'No epic', 'Open Cairn from an epic.');
+  return key;
+}
+
+function pageIdOf(req: Req): string {
+  const id = req.context?.extension?.content?.id ?? str(req.payload?.pageId);
+  if (!id) throw new CairnError('invalid_input', 400, 'No page', 'Open Report CI from a Confluence page.');
+  return id;
+}
+
+function funderIdOf(req: Req): string {
+  const id = str(req.payload?.funderId);
+  if (!id) throw new CairnError('invalid_input', 400, 'No funder', 'Pick a funder.');
+  return id;
+}
+
+export const handlers: Record<string, Handler> = {
+  getState: async (req) => ({ ...(await getState(epicKeyOf(req))) }),
+
+  setupGrant: async (req) => {
+    const p = req.payload ?? {};
+    return { ...(await setupGrant(epicKeyOf(req), { funderIds: p.funderIds, period: p.period, programmeName: str(p.programmeName) })) };
+  },
+
+  buildReport: async (req) => {
+    const r = await buildReport(epicKeyOf(req), funderIdOf(req), str(req.payload?.spaceId));
+    const { readiness } = r.model;
+    return {
+      pageUrl: r.pageUrl,
+      pageId: r.pageId,
+      created: r.created,
+      title: r.model.title,
+      readiness: { pct: readiness.pct, requiredOk: readiness.requiredOk, requiredTotal: readiness.requiredTotal },
+    };
+  },
+
+  whatsMissing: async (req) => ({ ...(await whatsMissing(epicKeyOf(req), str(req.payload?.funderId))) }),
+
+  createGapTask: async (req) => {
+    const metricId = str(req.payload?.metricId);
+    if (!metricId) throw new CairnError('invalid_input', 400, 'No measure', 'Pick the measure to ask about.');
+    const r = await createGapTask(epicKeyOf(req), funderIdOf(req), metricId, str(req.payload?.assigneeAccountId));
+    // `key` / `url` are what the panel reads; the issue* names are kept for other callers.
+    return { ...r, key: r.issueKey, url: r.issueUrl };
+  },
+
+  ciCheck: async (req) => {
+    const r = await ciCheck(pageIdOf(req));
+    if (!r.binding) {
+      throw new CairnError('not_a_cairn_page', 404, "This page wasn't built by Cairn.", 'Only pages built from the Cairn panel on an epic can be checked against Jira.');
+    }
+    return { ...r };
+  },
+
+  loadSample: async (req) => {
+    const projectKey = str(req.payload?.projectKey) ?? req.context?.extension?.project?.key ?? epicKeyOf(req).split('-')[0];
+    return { ...(await loadSample(projectKey as string)) };
+  },
+
+  fillSampleGap: async (req) => ({ ...(await fillSampleGap(epicKeyOf(req))) }),
+
+  listSpaces: async () => ({ ...(await listSpaces()) }),
+};
+
+const definitions = new Resolver();
+for (const [name, fn] of Object.entries(handlers)) {
+  definitions.define(name, wrap(fn) as never);
+}
+
+export const resolver = definitions.getDefinitions();
+export { wrap };

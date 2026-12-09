@@ -1,0 +1,457 @@
+/**
+ * Jira adapter: normalises Jira Cloud REST v3 into the core contracts.
+ * Everything here runs as the viewing user unless noted; nothing throws except real failures
+ * (ensureParticipantsField never throws).
+ */
+import { route } from '@forge/api';
+import type { IssueLite, StatusCategory } from '../core/contracts';
+import { PARTICIPANTS_FIELD } from '../core/profiles';
+import { assertIssueKey, assertProjectKey } from './errors';
+import { CairnError, isCairnError, jira, type As } from './http';
+
+export { assertIssueKey, assertProjectKey };
+
+// ---------------------------------------------------------------------------
+// Site + user
+// ---------------------------------------------------------------------------
+
+let siteCache: { at: number; url: string } | null = null;
+
+/** "https://example.atlassian.net" (no trailing slash). Cached for a minute. */
+export async function siteBaseUrl(): Promise<string> {
+  if (siteCache && Date.now() - siteCache.at < 60_000) return siteCache.url;
+  const info = await jira<{ baseUrl?: string }>('/rest/api/3/serverInfo');
+  const url = String(info?.baseUrl ?? '').replace(/\/+$/, '');
+  if (!url) throw new CairnError('upstream', 500, 'serverInfo returned no baseUrl', 'Could not work out this Jira site address. Try again.');
+  siteCache = { at: Date.now(), url };
+  return url;
+}
+
+export function resetSiteCache(): void {
+  siteCache = null;
+}
+
+export interface CurrentUser {
+  accountId: string;
+  displayName: string;
+  timeZone: string;
+}
+
+export async function currentUser(): Promise<CurrentUser> {
+  const me = await jira<{ accountId: string; displayName?: string; timeZone?: string }>('/rest/api/3/myself');
+  return { accountId: me.accountId, displayName: me.displayName ?? '', timeZone: me.timeZone || 'UTC' };
+}
+
+/** Display name for an accountId, or null if it can't be read. Never throws. */
+export async function userDisplayName(accountId: string): Promise<string | null> {
+  try {
+    const u = await jira<{ displayName?: string }>(route`/rest/api/3/user?accountId=${accountId}`);
+    return u?.displayName ?? null;
+  } catch {
+    return null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+const BASE_FIELDS = ['summary', 'status', 'issuetype', 'created', 'resolutiondate', 'labels', 'assignee', 'parent'];
+const PAGE_SIZE = 100;
+const MAX_PAGES = 50;
+
+async function searchJql(jql: string, fields: string[], as: As = 'user'): Promise<any[]> {
+  const out: any[] = [];
+  let nextPageToken: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const body: Record<string, unknown> = { jql, fields, maxResults: PAGE_SIZE };
+    if (nextPageToken) body.nextPageToken = nextPageToken;
+    const res = await jira<{ issues?: any[]; nextPageToken?: string; isLast?: boolean }>(
+      '/rest/api/3/search/jql',
+      { method: 'POST', json: body },
+      as,
+    );
+    out.push(...(res?.issues ?? []));
+    if (!res?.nextPageToken || res.isLast === true) break;
+    nextPageToken = res.nextPageToken;
+  }
+  return out;
+}
+
+function statusCategory(raw: unknown): StatusCategory {
+  return raw === 'done' || raw === 'indeterminate' ? raw : 'new';
+}
+
+function scalar(v: unknown): string | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'string') return v;
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v);
+  if (typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    const s = o.value ?? o.name ?? o.displayName;
+    return typeof s === 'string' ? s : null;
+  }
+  return null;
+}
+
+function fieldValue(v: unknown): number | string | string[] | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return v;
+  if (Array.isArray(v)) return v.map(scalar).filter((x): x is string => x !== null);
+  return scalar(v);
+}
+
+export function toIssueLite(raw: any, extraFieldIds: string[], aliases: Record<string, string>, forceParent?: string): IssueLite {
+  const f = raw?.fields ?? {};
+  const fields: IssueLite['fields'] = {};
+  for (const id of extraFieldIds) {
+    const v = fieldValue(f[id]);
+    fields[id] = v;
+    const alias = aliases[id];
+    if (alias) fields[alias] = v;
+  }
+  return {
+    id: String(raw.id),
+    key: String(raw.key),
+    summary: String(f.summary ?? ''),
+    type: String(f.issuetype?.name ?? ''),
+    status: String(f.status?.name ?? ''),
+    statusCategory: statusCategory(f.status?.statusCategory?.key),
+    created: String(f.created ?? ''),
+    resolved: f.resolutiondate ? String(f.resolutiondate) : null,
+    labels: Array.isArray(f.labels) ? f.labels.map(String) : [],
+    assigneeAccountId: f.assignee?.accountId ?? null,
+    assigneeName: f.assignee?.displayName ?? null,
+    parentKey: forceParent ?? (f.parent?.key ? String(f.parent.key) : null),
+    fields,
+  };
+}
+
+async function inBatches<T, R>(items: T[], size: number, concurrency: number, fn: (batch: T[]) => Promise<R>): Promise<R[]> {
+  const batches: T[][] = [];
+  for (let i = 0; i < items.length; i += size) batches.push(items.slice(i, i + size));
+  const results: R[] = new Array(batches.length);
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < batches.length) {
+      const idx = next++;
+      results[idx] = await fn(batches[idx] as T[]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(concurrency, batches.length) }, worker));
+  return results;
+}
+
+/**
+ * Every issue under the epic: direct children (`parent = KEY`, paged), then their subtasks
+ * (`parent in (...)` in batches of 50). `aliases` maps a custom field id to the name the engine reads
+ * (e.g. { customfield_10042: 'Participants' }). If `parent =` finds nothing, falls back to the classic
+ * "Epic Link" field and treats those issues as direct children.
+ */
+export async function fetchEpicTree(
+  epicKey: string,
+  extraFieldIds: string[] = [],
+  aliases: Record<string, string> = {},
+): Promise<IssueLite[]> {
+  const key = assertIssueKey(epicKey);
+  const fields = [...BASE_FIELDS, ...extraFieldIds];
+
+  let direct = (await searchJql(`parent = ${key} ORDER BY key ASC`, fields)).map((r) =>
+    toIssueLite(r, extraFieldIds, aliases),
+  );
+  if (direct.length === 0) {
+    try {
+      const legacy = await searchJql(`"Epic Link" = ${key} ORDER BY key ASC`, fields);
+      direct = legacy.map((r) => toIssueLite(r, extraFieldIds, aliases, key));
+    } catch (e) {
+      if (!isCairnError(e) || e.code !== 'bad_request') throw e; // no such field on a team-managed site: fine
+    }
+  }
+
+  const directKeys = new Set(direct.map((i) => i.key));
+  const batches = await inBatches(direct.map((i) => i.key), 50, 3, (batch) =>
+    searchJql(`parent in (${batch.join(', ')}) ORDER BY key ASC`, fields),
+  );
+  const seen = new Set<string>(directKeys);
+  const subs: IssueLite[] = [];
+  for (const raw of batches.flat()) {
+    const lite = toIssueLite(raw, extraFieldIds, aliases);
+    if (seen.has(lite.key) || lite.key === key) continue;
+    seen.add(lite.key);
+    subs.push(lite);
+  }
+  return [...direct, ...subs];
+}
+
+/** Issue labelled `label` of type Epic in a project, if any (used for sample idempotency). */
+export async function findEpicByLabel(projectKey: string, label: string): Promise<{ key: string; summary: string } | null> {
+  const pk = assertProjectKey(projectKey);
+  const safe = label.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+  const rows = await searchJql(`project = ${pk} AND issuetype = Epic AND labels = "${safe}" ORDER BY created ASC`, ['summary']);
+  const first = rows[0];
+  return first ? { key: String(first.key), summary: String(first.fields?.summary ?? '') } : null;
+}
+
+// ---------------------------------------------------------------------------
+// Fields
+// ---------------------------------------------------------------------------
+
+/** Id of a custom field by exact (case-insensitive) name; prefers a numeric one. */
+export async function findFieldId(name: string): Promise<string | null> {
+  const all = await jira<Array<{ id: string; name: string; custom?: boolean; schema?: { type?: string } }>>('/rest/api/3/field');
+  const want = name.trim().toLowerCase();
+  const matches = (all ?? []).filter((f) => f.custom !== false && f.name.trim().toLowerCase() === want);
+  if (matches.length === 0) return null;
+  return (matches.find((f) => f.schema?.type === 'number') ?? matches[0])!.id;
+}
+
+const FLOAT_TYPE = 'com.atlassian.jira.plugin.system.customfieldtypes:float';
+const NUMBER_SEARCHER = 'com.atlassian.jira.plugin.system.customfieldtypes:exactnumber';
+
+/**
+ * Make sure a numeric "Participants" custom field exists and return its id; null if it can't be
+ * found or created (usually: needs a Jira admin). NEVER throws. After creating, tries to put it on the
+ * default screen so issues can be created with it (best effort; team-managed projects ignore this).
+ */
+export async function ensureParticipantsField(): Promise<string | null> {
+  try {
+    const existing = await findFieldId(PARTICIPANTS_FIELD);
+    if (existing) return existing;
+  } catch {
+    return null;
+  }
+  const body = {
+    name: PARTICIPANTS_FIELD,
+    description: 'Number of people reached by this item. Created by Cairn; used for "children enrolled" style totals.',
+    type: FLOAT_TYPE,
+    searcherKey: NUMBER_SEARCHER,
+  };
+  for (const as of ['user', 'app'] as const) {
+    try {
+      const created = await jira<{ id?: string }>('/rest/api/3/field', { method: 'POST', json: body }, as);
+      if (created?.id) {
+        try {
+          await jira(route`/rest/api/3/screens/addToDefault/${created.id}`, { method: 'POST' }, as);
+        } catch {
+          /* best effort */
+        }
+        return created.id;
+      }
+    } catch (e) {
+      if (isCairnError(e) && e.code === 'bad_request') {
+        // "A field with this name already exists" (race, or hidden from the list): look again.
+        try {
+          const again = await findFieldId(PARTICIPANTS_FIELD);
+          if (again) return again;
+        } catch {
+          /* fall through */
+        }
+      }
+      if (!(isCairnError(e) && (e.code === 'forbidden' || e.code === 'unauthorized'))) return null;
+    }
+  }
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+// Issues
+// ---------------------------------------------------------------------------
+
+export interface EpicBrief {
+  key: string;
+  summary: string;
+  projectKey: string;
+  labels: string[];
+  issueType: string;
+}
+
+export async function getEpic(epicKey: string): Promise<EpicBrief> {
+  const key = assertIssueKey(epicKey);
+  const r = await jira<any>(route`/rest/api/3/issue/${key}?fields=summary,project,issuetype,labels`);
+  return {
+    key: String(r.key),
+    summary: String(r.fields?.summary ?? key),
+    projectKey: String(r.fields?.project?.key ?? key.split('-')[0]),
+    labels: Array.isArray(r.fields?.labels) ? r.fields.labels.map(String) : [],
+    issueType: String(r.fields?.issuetype?.name ?? ''),
+  };
+}
+
+/** Status of one issue, or null if it no longer exists. */
+export async function getIssueBrief(issueKey: string): Promise<{ key: string; statusCategory: StatusCategory } | null> {
+  const key = assertIssueKey(issueKey);
+  try {
+    const r = await jira<any>(route`/rest/api/3/issue/${key}?fields=status`);
+    return { key: String(r.key), statusCategory: statusCategory(r.fields?.status?.statusCategory?.key) };
+  } catch (e) {
+    if (isCairnError(e) && e.code === 'not_found') return null;
+    throw e;
+  }
+}
+
+/** Plain text -> ADF paragraphs (one per line; blank lines dropped). */
+export function textToAdf(text: string): unknown {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0);
+  return {
+    type: 'doc',
+    version: 1,
+    content: (lines.length > 0 ? lines : [' ']).map((l) => ({ type: 'paragraph', content: [{ type: 'text', text: l }] })),
+  };
+}
+
+export interface CreateIssueInput {
+  projectKey: string;
+  issueType: string; // "Task" | "Epic"
+  summary: string;
+  descriptionText?: string;
+  labels?: string[];
+  assigneeAccountId?: string | null;
+  parentKey?: string | null;
+  /** Participants custom field (id + value); dropped silently if Jira refuses it. */
+  participants?: { fieldId: string; value: number } | null;
+}
+
+export interface CreatedIssue {
+  key: string;
+  id: string;
+  /** False when a Participants value was requested but Jira refused it (field not on the screen). */
+  participantsSet: boolean;
+  assigneeSet: boolean;
+}
+
+export async function createIssue(input: CreateIssueInput): Promise<CreatedIssue> {
+  const fields: Record<string, unknown> = {
+    project: { key: assertProjectKey(input.projectKey) },
+    issuetype: { name: input.issueType },
+    summary: input.summary.slice(0, 250),
+  };
+  if (input.descriptionText) fields.description = textToAdf(input.descriptionText);
+  if (input.labels && input.labels.length > 0) fields.labels = input.labels;
+  if (input.parentKey) fields.parent = { key: assertIssueKey(input.parentKey) };
+  const wantAssignee = !!input.assigneeAccountId;
+  if (wantAssignee) fields.assignee = { accountId: input.assigneeAccountId };
+  const wantParticipants = !!input.participants;
+  if (input.participants) fields[input.participants.fieldId] = input.participants.value;
+
+  const attempt = async (): Promise<{ key: string; id: string }> =>
+    jira('/rest/api/3/issue', { method: 'POST', json: { fields } });
+
+  try {
+    const r = await attempt();
+    return { key: r.key, id: String(r.id), participantsSet: wantParticipants, assigneeSet: wantAssignee };
+  } catch (e) {
+    // A 400 about the assignee or the custom field: retry without the optional parts.
+    if (isCairnError(e) && e.status === 400 && (wantAssignee || wantParticipants)) {
+      let participantsSet = wantParticipants;
+      let assigneeSet = wantAssignee;
+      const msg = e.message;
+      if (wantParticipants && input.participants && msg.includes(input.participants.fieldId)) {
+        delete fields[input.participants.fieldId];
+        participantsSet = false;
+      }
+      if (wantAssignee && /assignee/i.test(msg)) {
+        delete fields.assignee;
+        assigneeSet = false;
+      }
+      if (participantsSet === wantParticipants && assigneeSet === wantAssignee) throw e; // nothing we could drop
+      const r = await attempt();
+      return { key: r.key, id: String(r.id), participantsSet, assigneeSet };
+    }
+    throw e;
+  }
+}
+
+export interface CreateTaskInput {
+  projectKey: string;
+  epicKey: string;
+  summary: string;
+  assigneeAccountId?: string | null;
+  descriptionText?: string;
+  labels?: string[];
+  participants?: { fieldId: string; value: number } | null;
+}
+
+export function createTask(input: CreateTaskInput): Promise<CreatedIssue> {
+  return createIssue({
+    projectKey: input.projectKey,
+    issueType: 'Task',
+    summary: input.summary,
+    descriptionText: input.descriptionText,
+    labels: input.labels,
+    assigneeAccountId: input.assigneeAccountId,
+    parentKey: input.epicKey,
+    participants: input.participants,
+  });
+}
+
+export function createEpic(input: { projectKey: string; summary: string; descriptionText?: string; labels?: string[] }): Promise<CreatedIssue> {
+  return createIssue({ ...input, issueType: 'Epic' });
+}
+
+// ---------------------------------------------------------------------------
+// Transitions
+// ---------------------------------------------------------------------------
+
+interface RawTransition {
+  id: string;
+  name?: string;
+  to?: { statusCategory?: { key?: string } };
+}
+
+const transitionCache = new Map<string, string>(); // "PROJECT:category" -> transition id
+
+async function listTransitions(key: string): Promise<RawTransition[]> {
+  const r = await jira<{ transitions?: RawTransition[] }>(route`/rest/api/3/issue/${key}/transitions`);
+  return r?.transitions ?? [];
+}
+
+async function doTransition(key: string, id: string, category: StatusCategory): Promise<boolean> {
+  const url = route`/rest/api/3/issue/${key}/transitions`;
+  try {
+    await jira(url, { method: 'POST', json: { transition: { id } } });
+    return true;
+  } catch (e) {
+    // A transition screen that demands a resolution.
+    if (category === 'done' && isCairnError(e) && e.status === 400) {
+      try {
+        await jira(url, { method: 'POST', json: { transition: { id }, fields: { resolution: { name: 'Done' } } } });
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    if (isCairnError(e) && e.status === 400) return false;
+    throw e;
+  }
+}
+
+/**
+ * Move an issue to the first workflow transition that lands in `category`. Workflows that don't allow
+ * To Do -> Done directly are handled by going via In Progress. Returns false when no path exists.
+ * Transition ids are cached per project+category so bulk loads save a lookup per issue.
+ */
+export async function transitionToCategory(issueKey: string, category: StatusCategory): Promise<boolean> {
+  const key = assertIssueKey(issueKey);
+  const cacheKey = `${key.split('-')[0]}:${category}`;
+  const cached = transitionCache.get(cacheKey);
+  if (cached && (await doTransition(key, cached, category))) return true;
+  transitionCache.delete(cacheKey);
+
+  for (let hop = 0; hop < 2; hop++) {
+    const all = await listTransitions(key);
+    const direct = all.find((t) => t.to?.statusCategory?.key === category);
+    if (direct) {
+      const ok = await doTransition(key, direct.id, category);
+      if (ok) transitionCache.set(cacheKey, direct.id);
+      return ok;
+    }
+    if (category !== 'done') return false;
+    const step = all.find((t) => t.to?.statusCategory?.key === 'indeterminate');
+    if (!step || !(await doTransition(key, step.id, 'indeterminate'))) return false;
+  }
+  return false;
+}
+
+export function resetTransitionCache(): void {
+  transitionCache.clear();
+}

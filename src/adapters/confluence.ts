@@ -1,0 +1,154 @@
+/** Confluence adapter (REST v2): spaces, page upsert with version bump, read a page's ADF. */
+import { assumeTrustedRoute, route } from '@forge/api';
+import { CairnError, confluence, isCairnError } from './http';
+import { siteBaseUrl } from './jira';
+
+export interface SpaceLite {
+  id: string;
+  key: string;
+  name: string;
+  type: string;
+}
+
+export interface UpsertedPage {
+  pageId: string;
+  url: string;
+  title: string;
+  version: number;
+  created: boolean;
+}
+
+export interface PageAdf {
+  adf: unknown;
+  title: string;
+  version: number;
+  url: string;
+  spaceId: string;
+}
+
+function assertPageId(id: unknown): string {
+  if (typeof id !== 'string' || !/^\d+$/.test(id)) {
+    throw new CairnError('invalid_input', 400, `Not a page id: ${String(id)}`, "That doesn't look like a Confluence page.");
+  }
+  return id;
+}
+
+async function webUrl(raw: any, pageId: string): Promise<string> {
+  const base = raw?._links?.base;
+  const webui = raw?._links?.webui;
+  if (typeof base === 'string' && typeof webui === 'string') return `${base.replace(/\/+$/, '')}${webui}`;
+  const site = await siteBaseUrl();
+  return typeof webui === 'string' ? `${site}/wiki${webui}` : `${site}/wiki/pages/viewpage.action?pageId=${pageId}`;
+}
+
+/** Spaces the current user can see (global and personal), name order. Pages through up to 5 x 100. */
+export async function listSpaces(): Promise<SpaceLite[]> {
+  const out: SpaceLite[] = [];
+  let next: string | null = null;
+  for (let page = 0; page < 5; page++) {
+    const res: any = await confluence(
+      next ? assumeTrustedRoute(next) : route`/wiki/api/v2/spaces?limit=100&status=current&sort=name`,
+    );
+    for (const s of res?.results ?? []) {
+      if (s.type === 'knowledge_base' || s.type === 'system') continue;
+      out.push({ id: String(s.id), key: String(s.key), name: String(s.name ?? s.key), type: String(s.type ?? 'global') });
+    }
+    next = typeof res?._links?.next === 'string' && res._links.next.startsWith('/wiki/') ? res._links.next : null;
+    if (!next) break;
+  }
+  return out;
+}
+
+function pageBody(adf: unknown): { representation: 'atlas_doc_format'; value: string } {
+  return { representation: 'atlas_doc_format', value: JSON.stringify(adf) };
+}
+
+const TITLE_TAKEN = /already exists|same title|title.*(exist|taken|unique)/i;
+
+async function createPage(spaceId: string, title: string, adf: unknown): Promise<UpsertedPage> {
+  for (let n = 1; n <= 4; n++) {
+    const t = n === 1 ? title : `${title} (${n})`;
+    try {
+      const r: any = await confluence('/wiki/api/v2/pages', {
+        method: 'POST',
+        json: { spaceId, status: 'current', title: t, body: pageBody(adf) },
+      });
+      const id = String(r.id);
+      return { pageId: id, url: await webUrl(r, id), title: String(r.title ?? t), version: Number(r.version?.number ?? 1), created: true };
+    } catch (e) {
+      const clash = isCairnError(e) && (e.status === 400 || e.status === 409) && TITLE_TAKEN.test(e.message);
+      if (!clash || n === 4) throw e;
+    }
+  }
+  throw new CairnError('conflict', 409, 'unreachable', 'Could not choose a page title.');
+}
+
+/**
+ * Create the page, or update `pageId` in place (GET its version, PUT version + 1). If the page was
+ * deleted (404 / trashed), or lives in a different space than the one now requested, a fresh page is
+ * created instead. A title clash on create adds " (2)", " (3)" rather than touching someone else's page.
+ */
+export async function upsertPage(input: { spaceId: string; title: string; adf: unknown; pageId?: string | null }): Promise<UpsertedPage> {
+  const { spaceId, title, adf } = input;
+  if (!input.pageId) return createPage(spaceId, title, adf);
+  const pageId = assertPageId(input.pageId);
+
+  let current: any;
+  try {
+    current = await confluence(route`/wiki/api/v2/pages/${pageId}`);
+  } catch (e) {
+    if (isCairnError(e) && e.code === 'not_found') return createPage(spaceId, title, adf);
+    throw e;
+  }
+  if (current?.status && current.status !== 'current') return createPage(spaceId, title, adf);
+  if (current?.spaceId && String(current.spaceId) !== String(spaceId)) return createPage(spaceId, title, adf);
+
+  let version = Number(current?.version?.number ?? 1);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r: any = await confluence(route`/wiki/api/v2/pages/${pageId}`, {
+        method: 'PUT',
+        json: {
+          id: pageId,
+          status: 'current',
+          title,
+          body: pageBody(adf),
+          version: { number: version + 1, message: 'Refreshed from Jira by Cairn' },
+        },
+      });
+      return { pageId, url: await webUrl(r, pageId), title: String(r.title ?? title), version: Number(r.version?.number ?? version + 1), created: false };
+    } catch (e) {
+      if (isCairnError(e) && e.code === 'conflict' && attempt === 0) {
+        const again: any = await confluence(route`/wiki/api/v2/pages/${pageId}`);
+        version = Number(again?.version?.number ?? version + 1);
+        continue;
+      }
+      if (isCairnError(e) && e.code === 'not_found') return createPage(spaceId, title, adf);
+      throw e;
+    }
+  }
+  throw new CairnError('conflict', 409, 'version conflict', 'Someone changed this at the same moment. Try again.');
+}
+
+export async function getPageAdf(pageId: string): Promise<PageAdf> {
+  const id = assertPageId(pageId);
+  const r: any = await confluence(route`/wiki/api/v2/pages/${id}?body-format=atlas_doc_format`);
+  const raw = r?.body?.atlas_doc_format?.value ?? r?.body?.value;
+  let adf: unknown = null;
+  if (typeof raw === 'string') {
+    try {
+      adf = JSON.parse(raw);
+    } catch {
+      adf = null;
+    }
+  } else if (raw && typeof raw === 'object') {
+    adf = raw;
+  }
+  return {
+    adf,
+    title: String(r?.title ?? ''),
+    version: Number(r?.version?.number ?? 1),
+    url: await webUrl(r, id),
+    spaceId: String(r?.spaceId ?? ''),
+  };
+}
