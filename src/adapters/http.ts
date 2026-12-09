@@ -34,8 +34,12 @@ export interface HttpInit {
   headers?: Record<string, string>;
 }
 
+// Interactive calls (a resolver has 25 s) retry briefly. The background worker (up to 900 s) can afford to
+// wait out a real Jira rate limit, so it retries more and waits as long as Jira's Retry-After asks.
 const MAX_RETRIES = 2;
 const MAX_WAIT_MS = 3000;
+const APP_MAX_RETRIES = 6;
+const APP_MAX_WAIT_MS = 30_000;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -138,15 +142,18 @@ async function send<T>(product: Product, path: Route | string, init: HttpInit, r
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       const name = e instanceof Error ? e.name : '';
-      if (name === 'NeedsAuthenticationError') {
-        throw new CairnError('unauthorized', 401, m, "Cairn isn't authorised on this site yet. Reload the page and approve access if asked.");
+      if (name === 'NeedsAuthenticationError' || /authentication required/i.test(m)) {
+        throw new CairnError('unauthorized', 401, `${product} ${method} ${route.value.split('?')[0]}: ${m} (as ${as})`, "Cairn isn't authorised on this site yet. Reload the page and approve access if asked.");
       }
-      throw new CairnError('network', 0, `${product} request failed: ${m}`, "Couldn't reach Atlassian. Try again in a moment.");
+      throw new CairnError('network', 0, `${product} ${method} ${route.value.split('?')[0]} failed: ${m} (as ${as})`, "Couldn't reach Atlassian. Try again in a moment.");
     }
 
-    if (res.status === 429 && attempt < MAX_RETRIES) {
+    const patient = actorScope.getStore() === 'app';
+    if (res.status === 429 && attempt < (patient ? APP_MAX_RETRIES : MAX_RETRIES)) {
       const ra = Number(res.headers.get('retry-after'));
-      await sleep(Math.min(MAX_WAIT_MS, Number.isFinite(ra) && ra > 0 ? ra * 1000 : 500 * (attempt + 1)));
+      const base = Number.isFinite(ra) && ra > 0 ? ra * 1000 : patient ? 1000 * 2 ** attempt : 500 * (attempt + 1);
+      const jitter = patient ? Math.floor(Math.random() * 500) : 0;
+      await sleep(Math.min(patient ? APP_MAX_WAIT_MS : MAX_WAIT_MS, base) + jitter);
       continue;
     }
 

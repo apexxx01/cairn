@@ -49,7 +49,7 @@ import {
 } from './core/sampleJob';
 import { pool, setupSampleGrant, siteClock } from './service';
 
-const CONCURRENCY = 4;
+const CONCURRENCY = 3;
 const MAX_CONSECUTIVE_FAILURES = 5;
 /** A running job whose heartbeat is this fresh belongs to a live invocation: a duplicate push does nothing. */
 export const DUPLICATE_WINDOW_MS = 20_000;
@@ -467,6 +467,13 @@ export async function runSampleJob(jobId: string, o: RunOptions, clock: Clock = 
 
     const remaining = tasks.length - (plan.existing + createdNow);
     if (remaining > 0) {
+      if (failures >= MAX_CONSECUTIVE_FAILURES && o.mode === 'queue' && toJobError(firstError).code === 'rate_limited') {
+        // Jira is throttling us. Waiting is the fix: hand the job back to the queue and try again shortly.
+        job.step = 'Waiting for Jira to catch up';
+        Object.assign(job, moveJob(job, 'queued', iso(clock)));
+        await writer.flush();
+        return { status: 'queued', more: true, job };
+      }
       if (failures >= MAX_CONSECUTIVE_FAILURES) {
         const err = toJobError(firstError);
         return await fail(job, writer, clock, o, {
