@@ -198,13 +198,27 @@ export async function findEpicByLabel(projectKey: string, label: string): Promis
 // Fields
 // ---------------------------------------------------------------------------
 
-/** Id of a custom field by exact (case-insensitive) name; prefers a numeric one. */
+/**
+ * Id of a custom field by exact (case-insensitive) name; prefers a numeric one, then the oldest.
+ *
+ * Uses the field search endpoint on purpose: `GET /field` leaves out fields created through the API, which made
+ * every sample load create another "Participants" field (verified on a real site: four duplicates).
+ */
 export async function findFieldId(name: string): Promise<string | null> {
-  const all = await jira<Array<{ id: string; name: string; custom?: boolean; schema?: { type?: string } }>>('/rest/api/3/field');
   const want = name.trim().toLowerCase();
-  const matches = (all ?? []).filter((f) => f.custom !== false && f.name.trim().toLowerCase() === want);
+  const matches: Array<{ id: string; name: string; schema?: { type?: string; customId?: number } }> = [];
+  for (let startAt = 0; startAt < 500; startAt += 50) {
+    const r = await jira<{ values?: typeof matches; isLast?: boolean }>(
+      route`/rest/api/3/field/search?query=${name}&type=custom&startAt=${String(startAt)}&maxResults=50`,
+    );
+    const values = r?.values ?? [];
+    matches.push(...values.filter((f) => f.name.trim().toLowerCase() === want));
+    if (r?.isLast !== false || values.length === 0) break;
+  }
   if (matches.length === 0) return null;
-  return (matches.find((f) => f.schema?.type === 'number') ?? matches[0])!.id;
+  const byAge = (x: { schema?: { customId?: number } }) => x.schema?.customId ?? Number.MAX_SAFE_INTEGER;
+  const sorted = [...matches].sort((x, y) => byAge(x) - byAge(y));
+  return (sorted.find((f) => f.schema?.type === 'number') ?? sorted[0])!.id;
 }
 
 const FLOAT_TYPE = 'com.atlassian.jira.plugin.system.customfieldtypes:float';

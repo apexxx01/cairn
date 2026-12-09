@@ -15,6 +15,7 @@ import {
   canAdminister,
   createIssue,
   createProject,
+  findFieldId,
   findProjectByName,
   getProjectByKey,
   listCreatableProjects,
@@ -110,6 +111,27 @@ describe('projects', () => {
     expect(await listCreatableProjects()).toEqual([{ key: 'READ', name: 'Reading Club' }]);
     h.jira.mockRejectedValueOnce(new Error('boom'));
     expect(await listCreatableProjects()).toEqual([]);
+  });
+});
+
+describe('findFieldId', () => {
+  it('searches fields by name (GET /field omits API-created fields), prefers a number field, then the oldest', async () => {
+    h.jira.mockResolvedValue({
+      isLast: true,
+      values: [
+        { id: 'customfield_10843', name: 'Participants', schema: { type: 'number', customId: 10843 } },
+        { id: 'customfield_10027', name: 'Request participants', schema: { type: 'array', customId: 10027 } },
+        { id: 'customfield_10840', name: 'participants', schema: { type: 'number', customId: 10840 } },
+        { id: 'customfield_10900', name: 'Participants', schema: { type: 'string', customId: 10900 } },
+      ],
+    });
+    expect(await findFieldId('Participants')).toBe('customfield_10840');
+    expect(path(h.jira.mock.calls[0]!)).toContain('/rest/api/3/field/search?query=Participants&type=custom');
+  });
+
+  it('returns null when nothing has that exact name', async () => {
+    h.jira.mockResolvedValue({ isLast: true, values: [{ id: 'customfield_10027', name: 'Request participants', schema: { type: 'array', customId: 10027 } }] });
+    expect(await findFieldId('Participants')).toBeNull();
   });
 });
 
