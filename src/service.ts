@@ -571,6 +571,11 @@ export async function getHome() {
 // buildReport
 // ---------------------------------------------------------------------------
 
+async function siblingSpaceId(epicKey: string, grant: GrantConfig, exceptFunderId: string): Promise<string | null> {
+  const links = await Promise.all(grant.funderIds.filter((f) => f !== exceptFunderId).map((f) => getReportLink(epicKey, f)));
+  return links.find((l) => l?.spaceId)?.spaceId ?? null;
+}
+
 export async function buildReport(epicKey: string, funderId: string, spaceId?: string | null) {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
@@ -578,7 +583,9 @@ export async function buildReport(epicKey: string, funderId: string, spaceId?: s
   const [prep, link, settings] = await Promise.all([prepare(key, grant), getReportLink(key, funderId), getSettings()]);
   const model = ledgerFor(prep, funderId);
 
-  const target = spaceId || link?.spaceId || settings.defaultSpaceId;
+  // The remembered default space is in Forge storage, which Jira and Confluence do not share. A build started from
+  // Confluence (Rovo chat) would not see it, so fall back to where this epic's other reports already live.
+  const target = spaceId || link?.spaceId || settings.defaultSpaceId || (await siblingSpaceId(key, grant, funderId));
   if (!target) throw new CairnError('no_space', 400, 'No space chosen', 'Pick the Confluence space for the report.');
 
   const adf = toAdf(model, { siteBaseUrl: prep.site });

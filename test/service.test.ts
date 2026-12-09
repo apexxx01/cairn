@@ -284,6 +284,23 @@ describe('getState when the Participants field changes under us', () => {
   });
 });
 
+describe('buildReport from Confluence, where the space remembered by the Jira panel is not visible', () => {
+  it('builds into the space the other reports of the same epic already use', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await service.buildReport(EPIC, 'community_foundation', '9');
+    db.kv.delete('settings'); // Confluence's own storage never saw the default space
+    m.upsertPage.mockClear();
+    const r = await service.buildReport(EPIC, 'city_council');
+    expect(r.created).toBe(true);
+    expect(m.upsertPage).toHaveBeenCalledWith(expect.objectContaining({ spaceId: '9' }));
+  });
+
+  it('still asks for a space when nothing anywhere says which one', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    await expect(service.buildReport(EPIC, 'city_council')).rejects.toMatchObject({ code: 'no_space' });
+  });
+});
+
 describe('buildReport', () => {
   it('creates, then updates the same page in place and records the binding', async () => {
     await service.setupGrant(EPIC, SETUP);
