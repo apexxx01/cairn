@@ -21,6 +21,8 @@ export interface PageBinding {
 export interface Settings {
   defaultSpaceId?: string | null;
   participantsFieldId?: string | null;
+  /** ms since epoch when `participantsFieldId` was last confirmed against Jira. */
+  participantsFieldCheckedAt?: number;
 }
 
 const grantKey = (epicKey: string) => `grant:${epicKey}`;

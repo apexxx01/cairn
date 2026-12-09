@@ -24,6 +24,7 @@ const db = {
 
 const m = vi.hoisted(() => ({
   fetchEpicTree: vi.fn(),
+  findFieldId: vi.fn(),
   createTask: vi.fn(),
   createEpic: vi.fn(),
   transitionToCategory: vi.fn(),
@@ -42,7 +43,7 @@ vi.mock('../src/adapters/jira', () => ({
   siteBaseUrl: async () => SITE,
   currentUser: async () => ({ accountId: 'acct-me', displayName: 'Tendai', timeZone: 'Asia/Kolkata' }),
   userDisplayName: async (id: string) => (id === 'acct-amara' ? 'Amara' : null),
-  findFieldId: async () => 'customfield_10042',
+  findFieldId: m.findFieldId,
   fetchEpicTree: m.fetchEpicTree,
   createTask: m.createTask,
   createEpic: m.createEpic,
@@ -129,6 +130,7 @@ beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
 
   m.fetchEpicTree.mockImplementation(async () => db.issues);
+  m.findFieldId.mockResolvedValue('customfield_10042');
   m.getEpic.mockImplementation(async (key: string) => ({ key, summary: 'Reading Buddies: Autumn term', projectKey: 'READ', labels: db.epicLabels, issueType: 'Epic' }));
   m.listSpaces.mockResolvedValue([{ id: '9', key: 'LIT', name: 'Literacy', type: 'global' }]);
   m.getIssueBrief.mockImplementation(async (key: string) => ({ key, statusCategory: db.gapStatus }));
@@ -242,6 +244,43 @@ describe('getState', () => {
     expect(s.readiness.community_foundation).toMatchObject({ requiredOk: 3, requiredTotal: 4 });
     expect(s.readiness.community_foundation?.missing[0]).toMatchObject({ metricId: 'reading_level_gains' });
     expect(s.readiness.generic?.pct).toBe(100);
+  });
+});
+
+describe('getState when the Participants field changes under us', () => {
+  const FIVE_MIN = 5 * 60 * 1000;
+
+  it('trusts the remembered field id for a few minutes without asking Jira again', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.findFieldId.mockClear();
+    await service.getState(EPIC);
+    await service.getState(EPIC);
+    expect(m.findFieldId.mock.calls.length).toBeLessThanOrEqual(1);
+  });
+
+  it('re-checks after five minutes, notices the field is gone, and says so with a next step', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const ok = await service.getState(EPIC);
+    expect(ok.warnings).toEqual([]);
+
+    const settings = db.kv.get('settings') as { participantsFieldCheckedAt?: number };
+    db.kv.set('settings', { ...settings, participantsFieldCheckedAt: Date.now() - FIVE_MIN - 1000 });
+    m.findFieldId.mockResolvedValue(null);
+
+    const s = await service.getState(EPIC);
+    expect(s.warnings.join(' ')).toMatch(/no number field called "Participants"/);
+    expect(s.warnings.join(' ')).toMatch(/Add a number field/);
+    expect((db.kv.get('settings') as { participantsFieldId: string | null }).participantsFieldId).toBeNull();
+  });
+
+  it('keeps the old id when Jira cannot answer the re-check, instead of blanking every number', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const settings = db.kv.get('settings') as object;
+    db.kv.set('settings', { ...settings, participantsFieldId: 'customfield_10042', participantsFieldCheckedAt: Date.now() - FIVE_MIN - 1000 });
+    m.findFieldId.mockRejectedValue(new Error('503'));
+    const s = await service.getState(EPIC);
+    expect(s.warnings).toEqual([]);
+    expect(m.fetchEpicTree).toHaveBeenLastCalledWith(EPIC, ['customfield_10042'], { customfield_10042: 'Participants' });
   });
 });
 

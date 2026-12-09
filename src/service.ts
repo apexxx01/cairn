@@ -191,18 +191,35 @@ interface Prep {
   now: string;
   period: Period;
   ctx: EvalContext;
+  participantsFieldId: string | null;
 }
 
+const FIELD_RECHECK_MS = 5 * 60 * 1000;
+
+/**
+ * The id of the site's "Participants" number field. Remembered, but only trusted for a few minutes: an admin can
+ * trash or rename the field at any time, and a stale id would make every enrolment count quietly read as "no data".
+ */
 async function participantsFieldId(): Promise<string | null> {
   const settings = await getSettings();
-  if (settings.participantsFieldId) return settings.participantsFieldId;
+  const fresh = typeof settings.participantsFieldCheckedAt === 'number' && Date.now() - settings.participantsFieldCheckedAt < FIELD_RECHECK_MS;
+  if (settings.participantsFieldId && fresh) return settings.participantsFieldId;
   try {
     const id = await findFieldId(PARTICIPANTS_FIELD);
-    if (id) await saveSettings({ participantsFieldId: id });
+    if (id !== (settings.participantsFieldId ?? null) || !fresh) {
+      await saveSettings({ participantsFieldId: id, participantsFieldCheckedAt: Date.now() });
+    }
     return id;
   } catch {
-    return null;
+    // Jira couldn't answer: keep using what we knew rather than blank the numbers.
+    return settings.participantsFieldId ?? null;
   }
+}
+
+const NO_PARTICIPANTS_WARNING = `This site has no number field called "${PARTICIPANTS_FIELD}", so "Children enrolled" shows as missing. Add a number field with that name (Jira admin: Settings > Work items > Custom fields) and put it on your work item screens.`;
+
+function grantUsesParticipants(grant: GrantConfig): boolean {
+  return Object.values(grant.metrics).some((m) => m.source.kind === 'field' && m.source.field === PARTICIPANTS_FIELD);
 }
 
 export async function siteClock(): Promise<{ site: string; timezone: string; today: string; now: string; accountId: string }> {
@@ -228,7 +245,7 @@ async function prepare(epicKey: string, grant: GrantConfig): Promise<Prep> {
   const issues = await fetchEpicTree(epicKey, fieldId ? [fieldId] : [], fieldId ? { [fieldId]: PARTICIPANTS_FIELD } : {});
   const period = resolveGrantPeriod(grant.period, clock.today);
   const ctx: EvalContext = { epicKey, issues, period, siteBaseUrl: clock.site, parentJql: 'parent', timezone: clock.timezone };
-  return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx };
+  return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx, participantsFieldId: fieldId };
 }
 
 function ledgerFor(prep: Prep, funderId: string): ReportModel {
@@ -348,6 +365,7 @@ export async function getState(epicKey: string) {
   if (!grant) return { ...base, grant: null, reports: {} as Record<string, ReportLink>, readiness: {} as Record<string, ReadinessState> };
 
   const prep = await prepare(key, grant);
+  if (grantUsesParticipants(grant) && !prep.participantsFieldId) warnings.push(NO_PARTICIPANTS_WARNING);
   const reports: Record<string, ReportLink> = {};
   const readiness: Record<string, ReadinessState> = {};
   await Promise.all(
@@ -437,12 +455,7 @@ async function setupGrantInternal(
   }
 
   const warnings: string[] = [];
-  const uses = Object.values(fresh.metrics).some((m) => m.source.kind === 'field' && m.source.field === PARTICIPANTS_FIELD);
-  if (uses && !(await participantsFieldId())) {
-    warnings.push(
-      `This site has no number field called "${PARTICIPANTS_FIELD}", so "Children enrolled" will show as missing until one exists.`,
-    );
-  }
+  if (grantUsesParticipants(fresh) && !(await participantsFieldId())) warnings.push(NO_PARTICIPANTS_WARNING);
   return { grant: fresh, warnings };
 }
 

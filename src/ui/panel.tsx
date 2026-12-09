@@ -401,6 +401,11 @@ const App = () => {
   return (
     <Stack space="space.200">
       {errorBlock}
+      {(state.warnings ?? []).map((w) => (
+        <SectionMessage key={w} appearance="warning">
+          <Text>{w}</Text>
+        </SectionMessage>
+      ))}
       {notice ? (
         <SectionMessage appearance="success">
           <Text>

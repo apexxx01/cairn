@@ -61,6 +61,7 @@ export interface PanelState {
   spaces: SpaceOption[];
   isSample: boolean;
   lastSpaceId?: string | null;
+  warnings?: string[];
 }
 
 /** Turn anything thrown (or a malformed reply) into the error shape the UI renders. */
