@@ -58,7 +58,9 @@ export async function userDisplayName(accountId: string): Promise<string | null>
 // ---------------------------------------------------------------------------
 
 const BASE_FIELDS = ['summary', 'status', 'issuetype', 'created', 'resolutiondate', 'labels', 'assignee', 'parent'];
-const PAGE_SIZE = 100;
+// The API returns fewer per page when many fields are asked for, so this is a ceiling, not a promise; paging
+// by token covers the rest.
+const PAGE_SIZE = 250;
 const MAX_PAGES = 50;
 
 async function searchJql(jql: string, fields: string[], as: As = 'user', properties?: string[]): Promise<any[]> {
@@ -156,14 +158,14 @@ export async function fetchEpicTree(
   aliases: Record<string, string> = {},
 ): Promise<IssueLite[]> {
   const key = assertIssueKey(epicKey);
-  const fields = [...BASE_FIELDS, ...extraFieldIds];
+  const fields = [...BASE_FIELDS, 'subtasks', ...extraFieldIds];
 
-  let direct = (await searchJql(`parent = ${key} ORDER BY key ASC`, fields)).map((r) =>
-    toIssueLite(r, extraFieldIds, aliases),
-  );
+  let directRaw = await searchJql(`parent = ${key} ORDER BY key ASC`, fields);
+  let direct = directRaw.map((r) => toIssueLite(r, extraFieldIds, aliases));
   if (direct.length === 0) {
     try {
       const legacy = await searchJql(`"Epic Link" = ${key} ORDER BY key ASC`, fields);
+      directRaw = legacy;
       direct = legacy.map((r) => toIssueLite(r, extraFieldIds, aliases, key));
     } catch (e) {
       if (!isCairnError(e) || e.code !== 'bad_request') throw e; // no such field on a team-managed site: fine
@@ -171,7 +173,12 @@ export async function fetchEpicTree(
   }
 
   const directKeys = new Set(direct.map((i) => i.key));
-  const batches = await inBatches(direct.map((i) => i.key), 50, 3, (batch) =>
+  // Only look for children-of-children under the issues that have any. `subtasks` comes back with every issue, so
+  // an epic of 300 plain tasks needs no second round of queries. If Jira ever omits the field, ask about everything.
+  const withChildren = directRaw
+    .filter((r) => !Array.isArray(r?.fields?.subtasks) || r.fields.subtasks.length > 0)
+    .map((r) => String(r.key));
+  const batches = await inBatches(withChildren, 50, 3, (batch) =>
     searchJql(`parent in (${batch.join(', ')}) ORDER BY key ASC`, fields),
   );
   const seen = new Set<string>(directKeys);

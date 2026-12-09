@@ -15,6 +15,7 @@ import {
   canAdminister,
   createIssue,
   createProject,
+  fetchEpicTree,
   findFieldId,
   findProjectByName,
   getProjectByKey,
@@ -132,6 +133,68 @@ describe('findFieldId', () => {
   it('returns null when nothing has that exact name', async () => {
     h.jira.mockResolvedValue({ isLast: true, values: [{ id: 'customfield_10027', name: 'Request participants', schema: { type: 'array', customId: 10027 } }] });
     expect(await findFieldId('Participants')).toBeNull();
+  });
+});
+
+describe('fetchEpicTree', () => {
+  const raw = (key: string, subtasks?: string[], parent?: string) => ({
+    id: key.replace(/\D/g, ''),
+    key,
+    fields: {
+      summary: key,
+      status: { name: 'Done', statusCategory: { key: 'done' } },
+      issuetype: { name: subtasks === undefined && parent ? 'Sub-task' : 'Task' },
+      created: '2026-12-01T00:00:00.000+0000',
+      labels: [],
+      ...(subtasks ? { subtasks: subtasks.map((k) => ({ key: k })) } : {}),
+      ...(parent ? { parent: { key: parent } } : {}),
+    },
+  });
+  const queries = () => h.jira.mock.calls.map((c) => String((c[1] as any).json.jql));
+
+  it('needs no second round of queries when no child has sub-tasks', async () => {
+    h.jira.mockResolvedValue({ isLast: true, issues: [raw('E-2', []), raw('E-3', [])].map((r) => ({ ...r, fields: { ...r.fields, subtasks: [] } })) });
+    const tree = await fetchEpicTree('E-1');
+    expect(tree.map((i) => i.key)).toEqual(['E-2', 'E-3']);
+    expect(queries()).toHaveLength(1);
+    expect(queries()[0]).toContain('parent = E-1');
+  });
+
+  it('asks about sub-tasks only for the children that have some, and returns them after the direct children', async () => {
+    h.jira.mockImplementation(async (_p: unknown, init: any) => {
+      const jql = String(init.json.jql);
+      if (jql.startsWith('parent = E-1')) {
+        return { isLast: true, issues: [{ ...raw('E-2'), fields: { ...raw('E-2').fields, subtasks: [{ key: 'E-9' }] } }, { ...raw('E-3'), fields: { ...raw('E-3').fields, subtasks: [] } }] };
+      }
+      return { isLast: true, issues: [raw('E-9', undefined, 'E-2')] };
+    });
+    const tree = await fetchEpicTree('E-1');
+    expect(tree.map((i) => i.key)).toEqual(['E-2', 'E-3', 'E-9']);
+    expect(tree[2]!.parentKey).toBe('E-2');
+    const second = queries()[1]!;
+    expect(second).toContain('parent in (E-2)');
+    expect(second).not.toContain('E-3');
+  });
+
+  it('if Jira leaves the subtasks field out, falls back to asking about every child', async () => {
+    h.jira.mockImplementation(async (_p: unknown, init: any) => {
+      const jql = String(init.json.jql);
+      return jql.startsWith('parent = E-1') ? { isLast: true, issues: [raw('E-2'), raw('E-3')] } : { isLast: true, issues: [] };
+    });
+    await fetchEpicTree('E-1');
+    expect(queries()[1]).toContain('parent in (E-2, E-3)');
+  });
+
+  it('follows nextPageToken across pages', async () => {
+    h.jira.mockImplementation(async (_p: unknown, init: any) => {
+      const body = init.json;
+      if (!String(body.jql).startsWith('parent = E-1')) return { isLast: true, issues: [] };
+      return body.nextPageToken
+        ? { isLast: true, issues: [{ ...raw('E-3'), fields: { ...raw('E-3').fields, subtasks: [] } }] }
+        : { isLast: false, nextPageToken: 'tok', issues: [{ ...raw('E-2'), fields: { ...raw('E-2').fields, subtasks: [] } }] };
+    });
+    const tree = await fetchEpicTree('E-1');
+    expect(tree.map((i) => i.key)).toEqual(['E-2', 'E-3']);
   });
 });
 
