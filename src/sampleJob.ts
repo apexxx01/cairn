@@ -197,7 +197,7 @@ export async function provisionSampleProject(o: { accountId: string; fallbackPro
         screens.reason === 'team-managed'
           ? `${projectKey} is a team-managed project, where Cairn can't add the "${PARTICIPANTS_FIELD}" field for you. Add a number field called ${PARTICIPANTS_FIELD} in the project's settings, or "Children enrolled" will be incomplete.`
           : screens.reason === 'forbidden'
-            ? `Cairn couldn't put "${PARTICIPANTS_FIELD}" on ${projectKey}'s screens (that needs a Jira admin), so "Children enrolled" will be incomplete.`
+            ? `Cairn couldn't put "${PARTICIPANTS_FIELD}" on ${projectKey}'s screens (that needs a Jira admin${screens.message ? `; Jira said: ${screens.message}` : ''}), so "Children enrolled" will be incomplete.`
             : `Cairn couldn't put "${PARTICIPANTS_FIELD}" on ${projectKey}'s screens (${screens.message ?? 'unknown error'}), so "Children enrolled" may be incomplete.`,
       );
     }
