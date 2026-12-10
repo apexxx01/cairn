@@ -152,11 +152,11 @@ describe('defaultGrantConfig', () => {
   });
 });
 
-describe('sample programme', () => {
+describe('sample program', () => {
   const tasks = SAMPLE_PROGRAMME.tasks;
   const libLabels = libraryLabels();
 
-  it('has 45 to 60 tasks, and the epic is labelled as sample data', () => {
+  it('has 45 to 60 tasks, and the epic is labeled as sample data', () => {
     expect(tasks.length).toBeGreaterThanOrEqual(45);
     expect(tasks.length).toBeLessThanOrEqual(60);
     expect(SAMPLE_PROGRAMME.epic.summary).toBe('Reading Buddies: Autumn term');
@@ -197,7 +197,7 @@ describe('sample programme', () => {
     for (const t of SAMPLE_GAP_FILL) expect(matches(t.labels, t.statusCategory, f)).toBe(true);
   });
 
-  it('every other programme metric has data in the sample (only reading gains is missing)', () => {
+  it('every other program metric has data in the sample (only reading gains is missing)', () => {
     for (const id of ['sessions_delivered', 'children_enrolled', 'volunteer_tutors', 'schools_partnered', 'family_workshops', 'books_distributed', 'volunteers_onboarded']) {
       const src = METRIC_LIBRARY[id]!.source;
       if (src.kind === 'manual') continue;

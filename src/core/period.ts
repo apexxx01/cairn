@@ -7,7 +7,7 @@
  *  - 'quarter' with fiscalStartMonth = M uses `year` as the calendar year in which the fiscal year
  *    BEGINS (so a fiscal year starting April 2026 and ending March 2027 is "FY2026"). Q1 starts on the
  *    1st of month M of `year`; each following quarter is three months later and may fall in year + 1.
- *    Example: fiscalStartMonth 4, year 2026, quarter 4 = 1 Jan 2027 - 31 Mar 2027, labelled
+ *    Example: fiscalStartMonth 4, year 2026, quarter 4 = 1 Jan 2027 - 31 Mar 2027, labeled
  *    "Q4 FY2026 (1 Jan 2027 – 31 Mar 2027)". Fiscal labels always carry explicit years on both dates.
  *  - 'fixed' takes an inclusive `to` as a human reads it, so toExclusive = to + 1 day.
  *  - 'grantToDate' runs from `start` through today inclusive, so toExclusive = today + 1 day.

@@ -1,7 +1,7 @@
 /**
- * Sample programme: a fictional literacy charity's autumn term, as a declarative spec.
+ * Sample program: a fictional literacy charity's autumn term, as a declarative spec.
  * The loader (src/service.ts) creates the epic and the child Tasks from this; nothing here
- * touches Jira. Everything is labelled as sample data and every name is made up.
+ * touches Jira. Everything is labeled as sample data and every name is made up.
  *
  * Constraints this respects so it works on ANY Jira Cloud site:
  *   - default issue types only (one Epic, children are Tasks), labels for conventions;
@@ -29,7 +29,7 @@ export const SAMPLE_EPIC_LABEL = 'cairn-sample';
 export type AssigneeRole = 'tendai' | 'amara' | 'volunteer';
 
 export const SAMPLE_PEOPLE = {
-  tendai: { displayName: 'Tendai', title: 'Programme manager and grant writer' },
+  tendai: { displayName: 'Tendai', title: 'Program manager and grant writer' },
   amara: { displayName: 'Amara', title: 'Field coordinator' },
   volunteers: [
     { displayName: 'Priya' },
@@ -117,7 +117,7 @@ export const SAMPLE_PROGRAMME: SampleProgramme = {
     summary: 'Reading Buddies: Autumn term',
     description:
       'SAMPLE DATA created by Cairn so you can try it without touching your own projects. ' +
-      'Reading Buddies is a made-up volunteer reading programme for primary-school children. ' +
+      'Reading Buddies is a made-up volunteer reading program for primary-school children. ' +
       'Delete this epic whenever you like; nothing else depends on it.',
     labels: [SAMPLE_EPIC_LABEL],
   },
@@ -130,7 +130,7 @@ export const SAMPLE_PROGRAMME: SampleProgramme = {
     T('Partner school agreement: Oakhill Academy', 'Signed data-sharing and safeguarding agreement.', ['partner-school'], 'done', 'tendai'),
     T('Partner school agreement: Millbrook Community School', 'Agreement drafted; waiting for the head teacher to sign.', ['partner-school'], 'indeterminate', 'tendai'),
 
-    // ---- Enrolment batches (Participants sums to 214 across labelled "enrolment") ----
+    // ---- Enrolment batches (Participants sums to 214 across labeled "enrolment") ----
     enrol('Greenfield Junior School', 'Year 3', 24),
     enrol('Greenfield Junior School', 'Year 4', 18),
     enrol("St Anne's Primary", 'Year 2', 22),
@@ -166,7 +166,7 @@ export const SAMPLE_PROGRAMME: SampleProgramme = {
     session('Greenfield Junior School', 'Year 3', 'Tue wk 6', 'new', 'Priya'),
 
     // ---- Baseline assessments (done) and end-of-term re-assessments (still to do). ----
-    // Nothing here is labelled "improved": reading-level gains start out missing on purpose.
+    // Nothing here is labeled "improved": reading-level gains start out missing on purpose.
     baseline('Amir K.', 'Greenfield Junior School', 'done'),
     baseline('Zainab M.', 'Greenfield Junior School', 'done'),
     baseline('Lucy T.', "St Anne's Primary", 'done'),
@@ -201,7 +201,7 @@ export const SAMPLE_PROGRAMME: SampleProgramme = {
 
 /**
  * Added later by the demo ("Amara logs the assessment results"): four done re-assessment
- * tasks labelled assessment + improved. Loading these turns reading_level_gains from
+ * tasks labeled assessment + improved. Loading these turns reading_level_gains from
  * missing (red) to 4 (green).
  */
 export const SAMPLE_GAP_FILL: SampleTask[] = [

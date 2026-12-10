@@ -116,7 +116,7 @@ export interface FunderProfile {
 }
 
 // ---------------------------------------------------------------------------
-// A grant = one programme epic + its funders + how its metrics are measured
+// A grant = one program epic + its funders + how its metrics are measured
 // ---------------------------------------------------------------------------
 
 export interface GrantConfig {

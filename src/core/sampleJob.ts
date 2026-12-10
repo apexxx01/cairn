@@ -1,5 +1,5 @@
 /**
- * Sample-programme loader: the pure parts (no Forge imports, no clock, no network).
+ * Sample-program loader: the pure parts (no Forge imports, no clock, no network).
  *
  *  - the job record that lives in KVS under `job:<id>` and how it moves between states,
  *  - the project-key picker for the dedicated sample project,

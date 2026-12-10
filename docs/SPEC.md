@@ -7,11 +7,11 @@ Inputs merged: SPEC_v1, ENDING.md v2 (empathy judge), r4_ambition.md, r4_scope.m
 - **Tagline:** Stop retyping your work into funder reports.
 - **Sub-line:** Every number traced to the Jira work behind it.
 - **Category:** Specialized Industries (Nonprofit). **Bonus:** Marketplace (listing submitted 14 Dec; the review-ticket link counts as proof; judges get a separate unlicensed app ID).
-- **User:** Tendai, programme manager and sole grant writer at a 12-person literacy charity. 7 funders, 7 formats.
+- **User:** Tendai, program manager and sole grant writer at a 12-person literacy charity. 7 funders, 7 formats.
 
 ## The story in four beats (video and demo path)
 1. **Cost.** A real-looking report has "214" on page 2 and "241" on page 9. Thursday's reading club gets crossed off for a report deadline.
-2. **Build.** On the programme epic, she picks a funder and clicks Build. A Confluence report fills in from live Jira numbers, each linked to its evidence.
+2. **Build.** On the program epic, she picks a funder and clicks Build. A Confluence report fills in from live Jira numbers, each linked to its evidence.
 3. **Gap → task → green.** A red line reads "Missing: reading-level gains". One click creates a Jira task for Amara. Amara fills it in, and the line turns green.
 4. **Report CI (engineer hero).** Tendai edits the report by hand and types "250". The CI bar on the page goes red: "not in Jira: children enrolled = 214 (84 items)". She fixes it and the bar goes green. Switching funder re-renders the same evidence in another format.
 
@@ -24,7 +24,7 @@ Inputs merged: SPEC_v1, ENDING.md v2 (empathy judge), r4_ambition.md, r4_scope.m
 | M4 | `buildReport` → Confluence page (v2 API, ADF), linked numbers, red missing lines, space picker, explicit error states | G1 |
 | M5 | Missing line → one-click Jira task to the metric owner; the line goes green when filled | G2 |
 | M6 | Switch funder → re-render | G2 |
-| M7 | Sample-programme loader (labelled), empty/loading/error/Rovo-off states, JUDGES.md | G2 |
+| M7 | Sample-program loader (labeled), empty/loading/error/Rovo-off states, JUDGES.md | G2 |
 | M8 | Rovo agent + `build-report` (CREATE) + `whats-missing` (GET) | G2 |
 | M9 | **Report CI**: verifies a Cairn page's numbers against the live ledger; status bar on the page (byline item or macro) + panel | G2 |
 | S1 | Evidence drawer per number (JQL, items, "developer view") | G3 |
@@ -45,4 +45,4 @@ Scopes freeze 11 Dec. One production deploy at G3. Never regenerate the share li
 Engine unit + property tests (both project types, period edges), demo e2e script, 200-item timing receipt, Run proof button, fresh-site JUDGES.md run by a stranger by G2, 3–5 real testers.
 
 ## Honesty rules
-All video and form numbers come from real runs. The sample programme is labelled as sample. Statute and funder names are generic. "30 h per report" is cited (CEP) or replaced by a tester's own figure.
+All video and form numbers come from real runs. The sample program is labeled as sample. Statute and funder names are generic. "30 h per report" is cited (CEP) or replaced by a tester's own figure.

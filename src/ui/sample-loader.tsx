@@ -1,5 +1,5 @@
 /**
- * The sample programme loader, as UI: used by the Cairn home page and by the Grant card panel.
+ * The sample program loader, as UI: used by the Cairn home page and by the Grant card panel.
  *
  * It asks the backend to start the job (loadSample), then polls getJob every 1.5 s. Progress is read from
  * KVS, so closing and reopening the page picks the same job straight back up. When Cairn's background
@@ -180,12 +180,12 @@ export function SampleLoader(props: SampleLoaderProps) {
         <Box xcss={accentCard}>
           <Stack space="space.150">
             <Heading size="small" as="h3">
-              Your sample programme is ready
+              Your sample program is ready
             </Heading>
             <Text>{sampleDoneText(job)}</Text>
             <Inline space="space.100" alignBlock="center" shouldWrap>
               {job.epicKey ? (
-                <LinkButton href={`/browse/${job.epicKey}`}>Open the programme epic</LinkButton>
+                <LinkButton href={`/browse/${job.epicKey}`}>Open the program epic</LinkButton>
               ) : null}
               <Button appearance="primary" isDisabled={building || !spaceId || !!built} onClick={() => void buildFirst()}>
                 {building ? 'Building…' : built ? 'Report built' : 'Build the first report'}
@@ -293,8 +293,8 @@ export function SampleLoader(props: SampleLoaderProps) {
       {props.showBlurb !== false ? (
         <Text color="color.text.subtle">
           {needsChoice
-            ? 'Cairn makes its own sample project when a Jira admin loads this. You can use a project you work in instead: it adds one clearly labelled sample epic with about 56 work items.'
-            : 'Cairn creates a project called "Reading Buddies (Cairn sample)" with a made-up reading programme in it: about 57 work items, three funders set up, and one gap left for you to fill. It takes about a minute, and running it twice never makes duplicates.'}
+            ? 'Cairn makes its own sample project when a Jira admin loads this. You can use a project you work in instead: it adds one clearly labeled sample epic with about 56 work items.'
+            : 'Cairn creates a project called "Reading Buddies (Cairn sample)" with a made-up reading program in it: about 57 work items, three funders set up, and one gap left for you to fill. It takes about a minute, and running it twice never makes duplicates.'}
         </Text>
       ) : null}
       {needsChoice ? (
@@ -312,7 +312,7 @@ export function SampleLoader(props: SampleLoaderProps) {
       {error ? <ErrorBanner error={error} /> : null}
       <Inline space="space.100" alignBlock="center">
         <Button appearance={props.appearance ?? 'primary'} isDisabled={needsChoice && !chosen} onClick={() => void start()}>
-          {props.startLabel ?? 'Load the sample programme'}
+          {props.startLabel ?? 'Load the sample program'}
         </Button>
       </Inline>
     </Stack>

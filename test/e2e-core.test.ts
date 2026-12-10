@@ -66,7 +66,7 @@ function ledger(funderId: string, issues: IssueLite[]) {
 const base = toIssues(SAMPLE_PROGRAMME.tasks, 2);
 const validate = new Ajv({ strict: false, allErrors: true }).compile(schema as object);
 
-describe('core end to end on the sample programme', () => {
+describe('core end to end on the sample program', () => {
   it('produces the story numbers: 214 children enrolled, reading-level gains missing', () => {
     const { results } = ledger('community_foundation', base);
     expect(results.children_enrolled?.value).toBe(214);

@@ -183,7 +183,7 @@ describe('evaluate: count', () => {
     const jql = jqlFor(source as Exclude<MetricSource, { kind: 'manual' }>, { epicKey: EPIC, period: Q3, parentJql: 'parent' });
     expect(r.evidence.jql).toBe(jql);
     expect(r.evidence.url).toBe(`${SITE}/issues/?jql=${encodeURIComponent(jql)}`);
-    expect(r.evidence.note).toBe('Count of 1 Session issue labelled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
+    expect(r.evidence.note).toBe('Count of 1 Session issue labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
   });
 
   it('strips a trailing slash from the site url', () => {
@@ -282,7 +282,7 @@ describe('evaluate: field aggregates', () => {
     expect(r.value).toBe(10);
     expect(r.evidence.issueKeys).toEqual([a, b, c, d, e].map((i) => i.key));
     expect(r.evidence.note).toBe(
-      'Sum of Participants over 1 issue labelled enrolment, created in Q3 2026 (1 Jul – 30 Sep) (4 matching issues without a numeric value skipped)',
+      'Sum of Participants over 1 issue labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep) (4 matching issues without a numeric value skipped)',
     );
   });
 
@@ -293,7 +293,7 @@ describe('evaluate: field aggregates', () => {
   it('note reads naturally', () => {
     const issues = Array.from({ length: 12 }, () => withP(1));
     const r = evaluate(def(src('sum')), 'm', ctx(issues));
-    expect(r.evidence.note).toBe('Sum of Participants over 12 issues labelled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
+    expect(r.evidence.note).toBe('Sum of Participants over 12 issues labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
   });
 
   it('uses the metric label in the note when the field is a custom field id', () => {

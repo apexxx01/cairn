@@ -155,7 +155,7 @@ function joinWords(xs: string[], word: 'and' | 'or'): string {
 
 const CATEGORY_WORDS = { new: 'To Do', indeterminate: 'In Progress', done: 'Done' } as const;
 
-/** "Create a Task under READ-1 labelled assessment and improved, and move it to Done." */
+/** "Create a Task under READ-1 labeled assessment and improved, and move it to Done." */
 export function describeLogAction(def: MetricDef | undefined, epicKey: string, periodLabel: string, fallbackLabel = 'this measure'): string {
   if (!def) {
     return `Cairn doesn't know how to measure ${fallbackLabel} for ${epicKey} yet. Add it to this epic's measures, then it can be filled from Jira.`;
@@ -169,8 +169,8 @@ export function describeLogAction(def: MetricDef | undefined, epicKey: string, p
   const all = f.labelsAll ?? [];
   const any = f.labelsAny ?? [];
   let labels = '';
-  if (all.length > 0) labels = `labelled ${joinWords(all, 'and')}`;
-  if (any.length > 0) labels += `${labels ? ' and one of ' : 'labelled '}${joinWords(any, 'or')}`;
+  if (all.length > 0) labels = `labeled ${joinWords(all, 'and')}`;
+  if (any.length > 0) labels += `${labels ? ' and one of ' : 'labeled '}${joinWords(any, 'or')}`;
   let text = `Create a ${type} under ${epicKey}${labels ? ` ${labels}` : ''}`;
 
   const cats = f.statusCategories ?? [];
@@ -476,7 +476,7 @@ export function setupGrant(epicKey: string, input: SetupInput) {
   return setupGrantInternal(epicKey, input);
 }
 
-/** The three funders and the grant period the sample programme is set up with. */
+/** The three funders and the grant period the sample program is set up with. */
 export function setupSampleGrant(epicKey: string, today: string) {
   return setupGrantInternal(
     epicKey,
@@ -530,7 +530,7 @@ async function homeGrant(entry: GrantIndexEntry): Promise<HomeGrant | 'gone'> {
     return { ...base, programmeName: grant.programmeName || epic.summary, funders };
   } catch (e) {
     if (e instanceof CairnError && e.code === 'not_found') return 'gone';
-    return { ...base, funders: null, problem: "Couldn't read this programme just now." };
+    return { ...base, funders: null, problem: "Couldn't read this program just now." };
   }
 }
 
@@ -716,7 +716,7 @@ export async function ciCheck(pageId: string): Promise<CiCheckResponse> {
 }
 
 // ---------------------------------------------------------------------------
-// Sample programme
+// Sample program
 // ---------------------------------------------------------------------------
 
 const SAMPLE_FUNDERS = ['community_foundation', 'city_council', 'generic'];
@@ -838,7 +838,7 @@ export async function fillSampleGap(epicKey: string) {
   const key = assertIssueKey(epicKey);
   const epic = await getEpic(key);
   if (!epic.labels.includes(SAMPLE_EPIC_LABEL)) {
-    throw new CairnError('not_sample', 400, `${key} is not a sample epic`, 'This button only works on the sample programme.');
+    throw new CairnError('not_sample', 400, `${key} is not a sample epic`, 'This button only works on the sample program.');
   }
   const clock = await siteClock();
   const tree = await fetchEpicTree(key, [], {});

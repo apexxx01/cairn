@@ -8,8 +8,8 @@ const spaces = [
 ];
 
 describe('preferredSpaceId', () => {
-  it('picks the space that shares a word with the programme', () => {
-    expect(preferredSpaceId(spaces, ['Reading Buddies literacy programme', 'RBC6'])).toBe('2');
+  it('picks the space that shares a word with the program', () => {
+    expect(preferredSpaceId(spaces, ['Reading Buddies literacy program', 'RBC6'])).toBe('2');
   });
   it('skips template-looking spaces when nothing matches', () => {
     expect(preferredSpaceId(spaces, ['Unrelated', 'XYZ'])).toBe('2');

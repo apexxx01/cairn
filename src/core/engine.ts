@@ -184,13 +184,13 @@ function joinOr(xs: string[]): string {
   return xs.join(' or ');
 }
 
-/** "Assessment issues labelled enrolment, in status Done, created in Q3 2026 (1 Jul – 30 Sep)". */
+/** "Assessment issues labeled enrolment, in status Done, created in Q3 2026 (1 Jul – 30 Sep)". */
 function describeSelection(n: number, source: SelectingSource, period: Period): string {
   const f = source.filter;
   const types = f.types && f.types.length > 0 ? `${joinOr(unique(f.types))} ` : '';
   let text = types ? `${n} ${types}${n === 1 ? 'issue' : 'issues'}` : plural(n, 'issue');
-  if (f.labelsAny && f.labelsAny.length > 0) text += ` labelled ${joinOr(unique(f.labelsAny))}`;
-  if (f.labelsAll && f.labelsAll.length > 0) text += ` labelled ${unique(f.labelsAll).join(' and ')}`;
+  if (f.labelsAny && f.labelsAny.length > 0) text += ` labeled ${joinOr(unique(f.labelsAny))}`;
+  if (f.labelsAll && f.labelsAll.length > 0) text += ` labeled ${unique(f.labelsAll).join(' and ')}`;
   if (f.statusCategories && f.statusCategories.length > 0) {
     text += `, in status ${joinOr(unique(f.statusCategories).map((c) => STATUS_CATEGORY_JQL[c]))}`;
   }

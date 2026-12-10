@@ -81,7 +81,7 @@ describe('sample loader copy', () => {
 
   it('the success line says where the sample lives', () => {
     expect(sampleDoneText(job())).toContain('Reading Buddies (Cairn sample) (RBC)');
-    expect(sampleDoneText(job({ usedFallback: true, projectKey: 'READ' }))).toBe('Reading Buddies is one epic in READ, labelled as sample data, with its funders already set up.');
+    expect(sampleDoneText(job({ usedFallback: true, projectKey: 'READ' }))).toBe('Reading Buddies is one epic in READ, labeled as sample data, with its funders already set up.');
   });
 });
 
@@ -93,7 +93,7 @@ describe('home grant summary', () => {
   });
   it('falls back kindly when readiness is not available', () => {
     expect(grantSummary({ funders: null })).toContain('Open the epic');
-    expect(grantSummary({ funders: null, problem: "Couldn't read this programme just now." })).toBe("Couldn't read this programme just now.");
+    expect(grantSummary({ funders: null, problem: "Couldn't read this program just now." })).toBe("Couldn't read this program just now.");
     expect(grantSummary({ funders: [] })).toBe('No funders chosen yet.');
   });
 });

@@ -158,7 +158,7 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
-describe('computeLedger on the sample programme', () => {
+describe('computeLedger on the sample program', () => {
   it('reads Participants through the alias and finds 214 children enrolled', async () => {
     await service.setupGrant(EPIC, SETUP);
     const model = await service.computeLedger(EPIC, 'community_foundation');
@@ -355,14 +355,14 @@ describe('ciCheck', () => {
 });
 
 describe('createGapTask', () => {
-  it('files a labelled task whose description says exactly what to log', async () => {
+  it('files a labeled task whose description says exactly what to log', async () => {
     await service.setupGrant(EPIC, SETUP);
     const r = await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains', 'acct-amara');
     expect(r.created).toBe(true);
     const input = m.createTask.mock.calls[0]![0];
     expect(input).toMatchObject({ projectKey: 'READ', epicKey: EPIC, labels: ['cairn-gap'], assigneeAccountId: 'acct-amara' });
     expect(input.summary).toBe('Cairn: log Children who improved their reading level for Community Foundation');
-    expect(input.descriptionText).toContain('Create a Task under READ-1 labelled assessment and improved, and move it to Done.');
+    expect(input.descriptionText).toContain('Create a Task under READ-1 labeled assessment and improved, and move it to Done.');
     const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
     expect(grant.gapTasks.reading_level_gains).toBe(r.issueKey);
     expect(grant.owners.reading_level_gains).toBe('acct-amara');
@@ -394,7 +394,7 @@ describe('whatsMissing', () => {
     const row = r.funders[0]!.missing.find((x) => x.metricId === 'reading_level_gains')!;
     expect(row).toMatchObject({ required: true, reason: 'noData', ownerName: 'Amara', metricLabel: 'Reading-level gains' });
     expect(row.gapTaskUrl).toBe(`${SITE}/browse/${row.gapTaskKey}`);
-    expect(row.suggestion).toContain('labelled assessment and improved');
+    expect(row.suggestion).toContain('labeled assessment and improved');
   });
 });
 
@@ -542,7 +542,7 @@ describe('Rovo actions', () => {
     await service.createGapTask(EPIC, 'community_foundation', 'reading_level_gains', 'acct-amara');
     const text = await missing({ epicKey: EPIC });
     expect(text).toContain('Reading-level gains: no data in Jira yet. Owner: Amara.');
-    expect(text).toContain('Create a Task under READ-1 labelled assessment and improved');
+    expect(text).toContain('Create a Task under READ-1 labeled assessment and improved');
     expect(text).toContain('**City Council**');
     expect(text.length).toBeLessThanOrEqual(1500);
   });
@@ -610,7 +610,7 @@ describe('grants index and getHome', () => {
     expect(home.grants).toEqual([]);
   });
 
-  it('getHome keeps a programme it cannot read right now, with a plain problem line', async () => {
+  it('getHome keeps a program it cannot read right now, with a plain problem line', async () => {
     await service.setupGrant(EPIC, SETUP);
     m.fetchEpicTree.mockRejectedValue(new CairnError('upstream', 502, 'down', 'x'));
     const home = await service.getHome();

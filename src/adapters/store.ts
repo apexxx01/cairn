@@ -159,7 +159,7 @@ export async function saveJob(job: SampleJob): Promise<void> {
   await kvs.set(jobKey(job.id), job);
 }
 
-/** Id of the job that owns this site's sample programme (one per site), if any. */
+/** Id of the job that owns this site's sample program (one per site), if any. */
 export async function getCurrentSampleJobId(): Promise<string | null> {
   return (await kvs.get<string>(CURRENT_SAMPLE_KEY)) ?? null;
 }

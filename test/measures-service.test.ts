@@ -344,7 +344,7 @@ describe('setMeasure and resetMeasure', () => {
   it('the gap task text follows the custom mapping', async () => {
     await service.setMeasure(EPIC, 'reading_level_gains', { kind: 'count', filter: { labelsAny: ['reading-gain'], statusCategories: ['done'] }, windowOn: 'resolved' });
     const rows = (await service.whatsMissing(EPIC, 'community_foundation')).funders[0]!.missing;
-    expect(rows.find((x) => x.metricId === 'reading_level_gains')!.suggestion).toMatch(/labelled reading-gain/);
+    expect(rows.find((x) => x.metricId === 'reading_level_gains')!.suggestion).toMatch(/labeled reading-gain/);
   });
 
   it('reports which built reports now need a refresh', async () => {

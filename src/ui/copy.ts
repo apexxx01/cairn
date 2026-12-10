@@ -260,7 +260,7 @@ export function periodSpecFor(form: PeriodForm, today: Date): { spec: PeriodSpec
 
 export function setupProblem(funderCount: number, programmeName: string): string | null {
   if (funderCount === 0) return 'Pick at least one funder profile.';
-  if (!programmeName.trim()) return 'Give the programme a name.';
+  if (!programmeName.trim()) return 'Give the program a name.';
   return null;
 }
 
@@ -426,18 +426,18 @@ export const canContinueHere = (j: Pick<JobInfo, 'status' | 'mode' | 'error'>): 
 export function jobErrorFor(j: Pick<JobInfo, 'error'>): ApiError {
   return {
     code: (j.error?.code ?? 'ERROR').toUpperCase(),
-    message: j.error?.message ?? 'The sample programme stopped before it finished.',
+    message: j.error?.message ?? 'The sample program stopped before it finished.',
     hint: j.error?.hint ?? 'Press Try again: Cairn picks up where it left off.',
   };
 }
 
 export function sampleDoneText(j: Pick<JobInfo, 'projectName' | 'projectKey' | 'usedFallback'>): string {
   return j.usedFallback
-    ? `Reading Buddies is one epic in ${j.projectKey}, labelled as sample data, with its funders already set up.`
+    ? `Reading Buddies is one epic in ${j.projectKey}, labeled as sample data, with its funders already set up.`
     : `Reading Buddies is in ${j.projectName} (${j.projectKey}), with its funders already set up. Delete the project whenever you like.`;
 }
 
-/** "3 of 4 ready" across a programme's funders, or why there's nothing to show. */
+/** "3 of 4 ready" across a program's funders, or why there's nothing to show. */
 export function grantSummary(g: Pick<HomeGrantInfo, 'funders' | 'problem'>): string {
   if (g.problem) return g.problem;
   if (!g.funders) return 'Open the epic to see how ready each report is.';
@@ -455,7 +455,7 @@ const TEMPLATE_LIKE = /\b(onboarding|template|sandbox|playground|getting started
 
 /**
  * Which space Cairn should offer first when nothing was remembered: the space whose name or key shares a word with
- * the programme or project (best overlap wins), otherwise the first space that does not look like a template space.
+ * the program or project (best overlap wins), otherwise the first space that does not look like a template space.
  */
 export function preferredSpaceId(
   spaces: Array<{ id: string; key: string; name: string }>,

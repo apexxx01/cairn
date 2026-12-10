@@ -182,7 +182,7 @@ const App = () => {
       <Stack space="space.150">
         <SectionMessage appearance="error" title={v.headline}>
           <Text>
-            Fix the figures below, or rebuild the report from the programme epic. Each one links to the Jira work it
+            Fix the figures below, or rebuild the report from the program epic. Each one links to the Jira work it
             should come from.
           </Text>
         </SectionMessage>

@@ -213,7 +213,7 @@ describe('form choices', () => {
     ];
     for (const s of all) {
       expect(s).not.toMatch(/—|–/);
-      expect(s).not.toMatch(/metric|labelled/i);
+      expect(s).not.toMatch(/metric|labeled/i);
     }
     expect(HOW_OPTIONS.map((o) => o.value)).toEqual(['count', 'field', 'people', 'manual']);
   });

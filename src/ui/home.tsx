@@ -1,7 +1,7 @@
 /**
  * Cairn home: the Apps menu page (jira:globalPage, UI Kit).
- * What Cairn does, the sample programme loader with live progress, and the programmes set up on this site.
- * States: loading, error (with retry), empty (no programmes yet), populated.
+ * What Cairn does, the sample program loader with live progress, and the programs set up on this site.
+ * States: loading, error (with retry), empty (no programs yet), populated.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import ForgeReconciler, {
@@ -179,7 +179,7 @@ const App = () => {
       <Box xcss={card}>
         <Stack space="space.150">
           <Heading size="small" as="h2">
-            Try it with a sample programme
+            Try it with a sample program
           </Heading>
           <SampleLoader
             initialJob={home.sampleJob}
@@ -195,7 +195,7 @@ const App = () => {
       <Stack space="space.150">
         <Inline spread="space-between" alignBlock="center">
           <Heading size="small" as="h2">
-            Programmes on this site
+            Programs on this site
           </Heading>
           <Inline space="space.100" alignBlock="center">
             {refreshing ? <Spinner size="small" label="Refreshing" /> : null}
@@ -206,8 +206,8 @@ const App = () => {
         </Inline>
         {home.grants.length === 0 ? (
           <EmptyState
-            header="No programmes yet"
-            description="Open any epic and use the Cairn card to choose your funders, or load the sample programme above to see how it works."
+            header="No programs yet"
+            description="Open any epic and use the Cairn card to choose your funders, or load the sample program above to see how it works."
             width="narrow"
           />
         ) : (

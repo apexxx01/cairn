@@ -198,7 +198,7 @@ export async function fetchEpicTree(
   return [...direct, ...subs];
 }
 
-/** Issue labelled `label` of type Epic in a project, if any (used for sample idempotency). */
+/** Issue labeled `label` of type Epic in a project, if any (used for sample idempotency). */
 export async function findEpicByLabel(projectKey: string, label: string): Promise<{ key: string; summary: string } | null> {
   const pk = assertProjectKey(projectKey);
   const safe = label.replace(/\\/g, '\\\\').replace(/"/g, '\\"');

@@ -39,7 +39,7 @@ modules:
         tells you what's missing before the funder does.
       prompt: resource:agent-resource;prompts/agent.txt
       conversationStarters:
-        - Build the Community Foundation report for this programme
+        - Build the Community Foundation report for this program
         - What's missing for the City Council report?
         - Which numbers are still missing across all my funders?
       actions:
@@ -51,15 +51,15 @@ modules:
       name: Build funder report
       function: act-build
       actionVerb: CREATE
-      description: Create or refresh the Confluence report for a programme epic in one
+      description: Create or refresh the Confluence report for a program epic in one
         funder's format. Every number is computed by Cairn from Jira and linked
         to its evidence.
       inputs:
         epicKey:
-          title: Programme epic key
+          title: Program epic key
           type: string
           required: true
-          description: The Jira epic that holds the programme's work, e.g. READ-1
+          description: The Jira epic that holds the program's work, e.g. READ-1
         funderId:
           title: Funder profile id
           type: string
@@ -74,10 +74,10 @@ modules:
         who can fill each one.
       inputs:
         epicKey:
-          title: Programme epic key
+          title: Program epic key
           type: string
           required: true
-          description: The Jira epic that holds the programme's work
+          description: The Jira epic that holds the program's work
         funderId:
           title: Funder profile id
           type: string

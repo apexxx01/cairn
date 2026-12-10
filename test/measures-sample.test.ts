@@ -46,7 +46,7 @@ function suggestionsFor(issues: IssueLite[]) {
   return suggestMappings({ issues, defs: grant.metrics, library: METRIC_LIBRARY, ctx, ignoreLabels: ['cairn-gap', 'cairn-sample'] });
 }
 
-describe('what Measures suggests on the sample programme (the demo board)', () => {
+describe('what Measures suggests on the sample program (the demo board)', () => {
   const before = suggestionsFor(toIssues(SAMPLE_PROGRAMME.tasks, 2));
 
   it('offers "any status" only where the usual status rule finds nothing', () => {

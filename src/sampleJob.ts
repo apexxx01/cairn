@@ -1,5 +1,5 @@
 /**
- * The async sample-programme loader.
+ * The async sample-program loader.
  *
  *   resolver loadSample  -> startSample(): makes (or reuses) the sample project as the USER, writes
  *                           job:<id> to KVS, enqueues it, returns the job id straight away.
@@ -140,7 +140,7 @@ async function createDedicatedProject(accountId: string): Promise<{ key: string;
 }
 
 const fallbackNote = (key: string): string =>
-  `The sample programme is one epic in ${key}, labelled as sample data. Delete that epic whenever you like; nothing else depends on it.`;
+  `The sample program is one epic in ${key}, labeled as sample data. Delete that epic whenever you like; nothing else depends on it.`;
 
 export async function provisionSampleProject(o: { accountId: string; fallbackProjectKey?: string | null }): Promise<Provision> {
   const warnings: string[] = [];
@@ -374,7 +374,7 @@ export async function runSampleJob(jobId: string, o: RunOptions, clock: Clock = 
   try {
     // ---- the epic ----
     if (!job.epicKey) {
-      job.step = 'Creating the programme epic';
+      job.step = 'Creating the program epic';
       const found = await findEpicByLabel(job.projectKey, SAMPLE_EPIC_LABEL);
       const epicKey =
         found?.key ??

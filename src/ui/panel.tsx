@@ -185,7 +185,7 @@ function SetupForm(props: {
       </Stack>
 
       <Stack space="space.050">
-        <Label labelFor="cairn-name">Programme name</Label>
+        <Label labelFor="cairn-name">Program name</Label>
         <Textfield
           id="cairn-name"
           value={name}
@@ -273,7 +273,7 @@ const App = () => {
     void load();
   }, [load]);
 
-  // Default the programme name to the epic summary.
+  // Default the program name to the epic summary.
   useEffect(() => {
     if (!epicKey) return;
     requestJira(`/rest/api/3/issue/${epicKey}?fields=summary`)
@@ -344,7 +344,7 @@ const App = () => {
     setMade((m) => ({ ...m, [metricId]: { key: res.key, url: res.url } }));
   };
 
-  // Sample programme only: stand in for Amara so the red line can turn green without leaving the page.
+  // Sample program only: stand in for Amara so the red line can turn green without leaving the page.
   const fillGap = async () => {
     setFilling(true);
     setActionError(null);
@@ -362,7 +362,7 @@ const App = () => {
     return (
       <Inline space="space.100" alignBlock="center">
         <Spinner size="medium" label="Loading" />
-        <Text color="color.text.subtle">Reading this programme's work…</Text>
+        <Text color="color.text.subtle">Reading this program's work…</Text>
       </Inline>
     );
   }
@@ -388,7 +388,7 @@ const App = () => {
           />
         ) : (
           <Heading size="small" as="h3">
-            Change this programme's set-up
+            Change this program's set-up
           </Heading>
         )}
         <Box xcss={card}>
@@ -408,7 +408,7 @@ const App = () => {
             fallbackProjectKey={projectKey}
             spaces={state.spaces}
             lastSpaceId={state.lastSpaceId}
-            startLabel="Try it with a sample programme"
+            startLabel="Try it with a sample program"
             appearance="subtle"
             showBlurb={false}
           />

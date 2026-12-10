@@ -26,19 +26,19 @@ export const PARTICIPANTS_FIELD = 'Participants';
 // ---------------------------------------------------------------------------
 
 const defs: MetricDef[] = [
-  // ---- Programme metrics (label conventions) ----
+  // ---- Program metrics (label conventions) ----
   {
     id: 'sessions_delivered',
     label: 'Sessions delivered',
     unit: 'sessions',
-    description: 'Reading sessions completed in the period: done items labelled "session", by date resolved.',
+    description: 'Reading sessions completed in the period: done items labeled "session", by date resolved.',
     source: { kind: 'count', filter: { labelsAny: ['session'], statusCategories: ['done'] }, windowOn: 'resolved' },
   },
   {
     id: 'children_enrolled',
     label: 'Children enrolled',
     unit: 'children',
-    description: 'Sum of the Participants field on items labelled "enrolment", by date created.',
+    description: 'Sum of the Participants field on items labeled "enrolment", by date created.',
     source: { kind: 'field', field: PARTICIPANTS_FIELD, agg: 'sum', filter: { labelsAny: ['enrolment'] }, windowOn: 'created' },
   },
   {
@@ -52,21 +52,21 @@ const defs: MetricDef[] = [
     id: 'volunteers_onboarded',
     label: 'Volunteers onboarded',
     unit: 'volunteers',
-    description: 'Volunteer onboarding items completed in the period: done items labelled "volunteer-onboarding".',
+    description: 'Volunteer onboarding items completed in the period: done items labeled "volunteer-onboarding".',
     source: { kind: 'count', filter: { labelsAny: ['volunteer-onboarding'], statusCategories: ['done'] }, windowOn: 'resolved' },
   },
   {
     id: 'books_distributed',
     label: 'Book drops completed',
     unit: 'book drops',
-    description: 'Book drops completed in the period: done items labelled "book-drop", by date resolved.',
+    description: 'Book drops completed in the period: done items labeled "book-drop", by date resolved.',
     source: { kind: 'count', filter: { labelsAny: ['book-drop'], statusCategories: ['done'] }, windowOn: 'resolved' },
   },
   {
     id: 'family_workshops',
     label: 'Family workshops held',
     unit: 'workshops',
-    description: 'Family workshops held in the period: done items labelled "workshop", by date resolved.',
+    description: 'Family workshops held in the period: done items labeled "workshop", by date resolved.',
     source: { kind: 'count', filter: { labelsAny: ['workshop'], statusCategories: ['done'] }, windowOn: 'resolved' },
   },
   {
@@ -74,7 +74,7 @@ const defs: MetricDef[] = [
     label: 'Reading-level gains',
     unit: 'children',
     description:
-      'Children whose reading level went up at re-assessment: done items labelled both "assessment" and "improved", by date resolved.',
+      'Children whose reading level went up at re-assessment: done items labeled both "assessment" and "improved", by date resolved.',
     source: {
       kind: 'count',
       filter: { labelsAll: ['assessment', 'improved'], statusCategories: ['done'] },
@@ -85,7 +85,7 @@ const defs: MetricDef[] = [
     id: 'schools_partnered',
     label: 'Partner schools',
     unit: 'schools',
-    description: 'Partner schools signed up in the period: done items labelled "partner-school", by date resolved.',
+    description: 'Partner schools signed up in the period: done items labeled "partner-school", by date resolved.',
     source: { kind: 'count', filter: { labelsAny: ['partner-school'], statusCategories: ['done'] }, windowOn: 'resolved' },
   },
 
@@ -195,7 +195,7 @@ export const PROFILES: FunderProfile[] = [
           n(
             'story_of_change',
             'Story of change',
-            'Share one example that shows the difference the programme made this quarter. Please do not include identifying details.',
+            'Share one example that shows the difference the program made this quarter. Please do not include identifying details.',
             true,
           ),
         ],

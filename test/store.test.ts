@@ -13,7 +13,7 @@ import { newJob } from '../src/core/sampleJob';
 
 const entry = (epicKey: string, extra: Record<string, unknown> = {}) => ({
   epicKey,
-  programmeName: `Programme ${epicKey}`,
+  programmeName: `Program ${epicKey}`,
   funderIds: ['generic'],
   updatedAt: '2026-12-09T06:30:00.000Z',
   ...extra,
