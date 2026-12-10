@@ -23,9 +23,9 @@ Cairn ships three funder formats today (a foundation's quarterly report, a city 
 - **Shows gaps instead of guessing.** When a funder asks for something the team doesn't track yet, the line is red ("Missing: reading-level gains"). One click turns it into a Jira task for the person who can fill it, and the line turns green once they do.
 - **Report CI, a spell-check for numbers.** Reports get edited by hand. Cairn's check on the Confluence page compares every number on the page with Jira and flags the one that drifted: "Children enrolled says 250, Jira says 214."
 - **Proves its own numbers.** "Check these numbers against Jira" re-runs every measure's search in Jira itself and compares the issues it returns with the ones Cairn counted. A mismatch is named, not hidden.
-- **Fits your board, not ours.** In Measures you point any funder number at your own labels, issue types, statuses or number field, with a live preview and one-click suggestions Cairn works out from the epic's own work.
+- **Fits your board, not ours.** In Measures you point any funder number at your own labels, issue types, statuses or number field, with a live preview and one-click suggestions Cairn works out from the epic's own work. Numbers Jira can't count, like a CRM export, can be typed in; the report labels them as entered by hand, by whom and when, not from Jira.
 - **Handles messy boards honestly.** Work that no measure counts is listed under "Work not counted", never silently included.
-- **Rovo agent.** Ask Cairn in Rovo to build a report or to explain what's missing for a funder. Numbers always come from Cairn's engine, never from the model.
+- **Rovo drafts, code checks.** Ask Cairn in Rovo to build a report, explain what's missing for a funder, or draft the story of change. The draft may only use figures Cairn returns, and it leaves a gap where a real example belongs. Paste it into the page and Report CI reads the written answers too: a figure Jira doesn't back is flagged ("says 230 children; Jira backs 214"). Limit: numbers written as words aren't checked.
 
 ## How it works
 

@@ -10,6 +10,7 @@ Cairn builds each funder's report from the Jira work behind it and proves every 
 4. Click **Build report** on one funder. A Confluence page opens with every number linked to the Jira search that produces it.
 5. Click **Check these numbers against Jira**. Jira's own search re-runs every measure and the results are compared issue by issue.
 6. Edit a number on the Confluence page, then look at the **Report CI** byline under the page title. It flags the figure that no longer matches Jira ("says 250, Jira says 214").
+   Then type a wrong figure into the written answer ("reached 230 children") and check again: Report CI flags it too.
 7. On the epic, open **Measures** to see how any number is counted and point it at your own labels, issue types or number field.
 
 ## Where each judging criterion is answered
