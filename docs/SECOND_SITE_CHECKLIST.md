@@ -8,15 +8,28 @@ How to read this:
 - **VERIFIED (dev site)** = it happened on the dev site in the dev environment, with evidence in `council/G1-head/`, `council/G2-wip/` or `cairn/receipts.json`. A second site and the production environment have not been run yet.
 - Command flags were checked against the Forge docs on 10 Dec 2026. The `forge` commands themselves are NOT run by this document; you run them.
 
-Two paths, do them in this order:
+> **DECISION, 11 Dec 2026 (supersedes the older "judge app is the copy" plan below).**
+> The app in `cairn/manifest.yml` (app id 9d640e09...) is the JUDGE app. It is deployed to production, never gets a license, is never submitted for Marketplace, and is shared by link. **9d640e09 is never listed.** If it were submitted or licensed, the Forge docs say its install link stops working, which would break the judge path mid-judging.
+> The Marketplace listing, if we do it, uses a separate app registered in a COPY outside `cairn/` (Path B below, renamed). Any licensing, compatibility or review changes Marketplace asks for go only into that copy. The listing bonus is worth less than the judge path, so the listing side absorbs the risk.
+> Open check before locking this: confirm in the Marketplace listing flow whether the bonus needs the judged app and the listed app to be the same app id. If it does, that rule overrides this note.
+
+## Judge path (do this first): share the app you own, then test through the link
+Production was redeployed on 11 Dec at the latest commit (tag `prod-2`), with no scope changes since `prod-1`.
+1. Developer console (browser, signed in as the app owner), choose the Cairn app whose id matches `cairn/manifest.yml`. Left menu **Distribution**, **Distribution controls**, **Edit**.
+2. Choose **Sharing** (not "within organization": judges are outside it). Select BOTH **Jira** and **Confluence**. **Save changes**, copy the link once into `keys-private/`. Not in the repo until submission.
+3. If the form asks about personal data: Cairn stores Atlassian account ids (the person a gap task is assigned to) in an issue property on the epic. Do not answer "no personal data". See `SECURITY.md`.
+4. **NEVER click "Generate new link".** It permanently disables the link already shared and cannot be undone.
+5. On the clean second site, as its admin, in a clean browser profile: open the link, install on Jira, then on Confluence, then run the stop-checks below. This run is the real judge-path test. Do not use the CLI instead: the link screen is different.
+
+Two paths, do them in this order (Path A below is the judge path; Path B is now the Marketplace listing copy):
 - **Path A**: your own second site, installing the app you own (the one in `cairn/manifest.yml`). Fast, no sharing involved.
-- **Path B**: the separate unlicensed judge app, shared by link. This is what judges use. Path A does not test the link, so Path B must be tested through the link in a browser.
+- **Path B**: the separate Marketplace listing copy (see the decision above). Not needed for judging.
 
 ---
 
 ## Step 0: decisions that are Apex's, before anything runs
 
-1. **Production is behind main.** The only production deploy is `prod-1` (fd85715, app version 2.0.0). Main has moved on (sidebar card, Measures editor, Run proof, story drafting, Report CI reading written answers). Installing production as it stands ships the OLD build. Redeploying production needs Apex's go.
+1. **Production** was redeployed on 11 Dec at the latest commit (tag `prod-2`). Redeploy again after any later change before judges install.
 2. **Which site is the "second" site?** Per the Forge docs, a developer gets ONE active demo site at a time (90 days). Run `forge site provision` and look at the URL it prints:
    - If it prints one-atlas-onjz, that IS your dev site, not a second one. Do not run `forge site deactivate` to get another: that deactivates the dev site (and its sample data). Ask first.
    - If it prints a different URL, that is your second site.
@@ -132,9 +145,9 @@ Browser warning (VERIFIED on dev, 10 Dec): signing in as the other account switc
 
 ---
 
-## Path B: the separate unlicensed judge app
+## Path B: the Marketplace listing copy (separate app, later)
 
-Why a separate app: once an app is submitted for Marketplace listing (or has a license in its manifest), it cannot be shared by install link. A Marketplace-listed app cannot be link-shared. The docs say to copy the code into a new, unlicensed app and share that. The judge app is that copy.
+Why a separate app for the LISTING: once an app is submitted for Marketplace listing (or has a license in its manifest), it cannot be shared by install link. A Marketplace-listed app cannot be link-shared. The docs say to copy the code into a new, unlicensed app and share that. The listing app is that copy. The B4/B5 sharing steps below are NOT for the listing copy: sharing is done from the app you own (see the Judge path).
 
 ### B1. Copy the project OUTSIDE cairn/
 

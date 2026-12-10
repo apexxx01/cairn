@@ -1,3 +1,5 @@
+> Note (11 Dec): the listing is submitted from a SEPARATE app registered in a copy outside cairn/. The app id 9d640e09 is the judge app and is never listed. See docs/SECOND_SITE_CHECKLIST.md.
+
 # Marketplace listing scaffold (facts only)
 
 This file holds facts and where each one comes from. It deliberately has no tagline, summary or story: those are written separately and must stay inside section 5. Paths are relative to the repo root `codegeist/` unless they start with `cairn/`. Last checked against `cairn/manifest.yml` and `cairn/src` on 10 Dec 2026. No `FORGE_AUDIT.md` existed when this was written, so the scope table (section 2) is read from the source; replace or confirm it from the audit when that lands.

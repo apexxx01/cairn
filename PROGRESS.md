@@ -37,11 +37,11 @@ Round 3 ranked fixes: install link + 2-min video +8 to +10; one real nonprofit q
 
 ## Decisions that need Apex
 1. Opus session (`/model opus`, `/effort xhigh`): Devpost text, 150-word story, tagline options, listing summary, video narration.
-2. Judge app: one separate registered app for link sharing, done in a copy outside cairn/. Yes or no.
-3. Production is at prod-1 and BEHIND main (many fixes since). Redeploy needs your go; not done by this session.
+2. DECIDED 11 Dec (advisor-reviewed): cairn's app 9d640e09 is the judge app (shared by link, production redeployed as prod-2, never listed). The Marketplace listing uses a separate app registered later in a copy outside cairn/. Open check: does the bonus need the same app id? Apex to confirm in the listing flow.
+3. Production redeployed at 41c49e5 as prod-2 (Apex: proceed). Not installed on any site yet.
 4. Seed CLI (task 4): NOT built. The in-app sample loader is the judge path and already labels everything as sample data; a CLI would need an API token and duplicates it. Say if you still want a dry-run-by-default CLI.
 5. Hand-entered values and the second-site run are still unproven live.
-6. Push: nothing has been pushed this session. Say yes to push main.
+6. Pushed to the private repo on 11 Dec (CI green).
 
 ## Do this first (second clean site, then video)
 Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.md (decide on RBC6-65 and RBC6-58, recapture screenshots at 1440p).
