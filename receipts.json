@@ -314,14 +314,13 @@
     ]
   },
   "panelVisibility": {
-    "finding": "jira:issuePanel is hidden behind the app-actions icon under the epic title until opened. It opens at the bottom of the page.",
-    "adminToggle": "A Jira admin can choose 'Show for all work items' in the panel's menu. It showed the panel without a click for the admin on the demo site. Verified on 10 Dec that a non-admin did not get the same behavior (TM account), so judges must not be told to rely on it.",
-    "judgePath": "Open the epic, click the app-actions icon under the title (second icon in the row after the + button), choose Cairn, scroll to the bottom. Re-verified as non-admin on 10 Dec 2026.",
-    "images": [
+    "finding": "As of 10 Dec 2026 (deployed to the development environment) the Grant card is a jira:issueContext module: a collapsible panel in the epic's right-hand sidebar, shown without any click or admin setting. It is Epic-only; a Task (RBC6-2) shows no Cairn panel. Verified signed in as the non-admin test account.",
+    "judgePath": "Open the epic and scroll the right-hand sidebar to the Cairn panel (title 'Cairn', label 'Funder reports'); expand it.",
+    "replaced": "The earlier jira:issuePanel was hidden behind the app-actions icon, and the admin 'Show for all work items' toggle did not carry to non-admins; that module was removed.",
+    "previousEvidence": [
       "ea3bda6-00-panel-shows-on-new-epic-after-admin-toggle.jpg",
       "ea3bda6-00b-admin-menu-show-for-all-work-items.jpg"
-    ],
-    "stillToDo": "JUDGES.md and the Apps page must give the icon path; consider a compact jira:issueContext glance so the number is visible without clicking."
+    ]
   },
   "sampleBanner": {
     "what": "Reports built from an epic labeled cairn-sample carry a warning panel 'Sample data. This report was built from made-up work in Cairn's sample program. Do not present it as real.'",

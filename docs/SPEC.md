@@ -18,7 +18,7 @@ Inputs merged: SPEC_v1, ENDING.md v2 (empathy judge), r4_ambition.md, r4_scope.m
 ## Ladder (cut at the gate if unfinished)
 | # | Item | Gate |
 |---|---|---|
-| M1 | Epic **Grant card** (`jira:issuePanel`, Epic-only): funder profiles, period, readiness %, Build button | G1 |
+| M1 | Epic **Grant card** (`jira:issueContext`, Epic-only): funder profiles, period, readiness %, Build button | G1 |
 | M2 | **Metric engine** (pure): JQL count, field sum, date-windowed, manual + owner; universal epic metrics; evidence JQL + URL on every value; unclassified items listed, never counted | G1 |
 | M3 | 2 funder profiles as data (Community Foundation, City Council) + 1 Generic profile that fills from universal metrics alone (cold start) | G1 |
 | M4 | `buildReport` → Confluence page (v2 API, ADF), linked numbers, red missing lines, space picker, explicit error states | G1 |

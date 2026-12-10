@@ -8,9 +8,12 @@ modules:
       resolver:
         function: resolver
 
-  jira:issuePanel:
-    - key: cairn-grant-card
+  # The Grant card: always visible in the epic's right-hand sidebar, Epic issue type only.
+  jira:issueContext:
+    - key: cairn-grant-context
       title: Cairn
+      label: Funder reports
+      description: Build funder reports from this epic's Jira work and see what is still missing.
       icon: resource:static;icons/cairn.svg
       render: native
       resource: panel
@@ -38,7 +41,7 @@ modules:
       conversationStarters:
         - Build the Community Foundation report for this programme
         - What's missing for the City Council report?
-        - Check this report's numbers against Jira
+        - Which numbers are still missing across all my funders?
       actions:
         - build-report
         - whats-missing
