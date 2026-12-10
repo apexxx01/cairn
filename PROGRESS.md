@@ -13,19 +13,19 @@ Session start: 10 Dec 2026. Tag `baseline-before-qol` = 9925f0d (created at the 
 ## Tasks
 | # | Task | Status |
 |---|------|--------|
-| 1 | Break-it pass | pending |
-| 2 | Forge reality audit | pending |
-| 3 | Security pass | pending |
-| 4 | Design + presentation | pending |
-| 5 | HOW_IT_WORKS + IMPACT | pending |
-| 6 | Listing/legal drafts | scaffolding only |
-| 7 | Video | scaffolding only |
-| 8 | Second-site kit (was G1 kit) | pending |
-| 9 | Fresh-judge pass | pending |
+| 1 | Break-it pass | DONE. 18 real bugs fixed, 113 new tests (docs/FUZZ_FINDINGS.md). Engine-only timings: 214 children ~60 ms, 1000 ~260 ms, 5000 ~290 ms (no API). |
+| 2 | Forge reality audit | DONE as a doc (docs/FORGE_AUDIT.md). All 9 scopes used, no egress (ASSUMED from grep). Fixed: module-level caches, silent 12,500-item truncation. Open (ASSUMED): read-modify-write races, 1000-child timing on a real site, 32 KB property limit. |
+| 3 | Security pass | DONE (SECURITY.md). JQL and link holes fixed in task 1; removed the retry-as-app on field creation; npm audit: moderate findings only inside Forge's own @forge/* tooling. |
+| 4 | Design + presentation | PARTLY. Added home first-run steps (3), "Work not counted" explainer (live-checked on dev). Labels and focus on all form controls were already present. NOT done: seed CLI (see decisions), 'every state' copy sweep beyond what exists. |
+| 5 | HOW_IT_WORKS + IMPACT | DONE (docs/). Every hours-saved figure is an ESTIMATE. |
+| 6 | Listing/legal drafts | Scaffolding only (docs/legal/). Tagline, summary and story need an Opus session. |
+| 7 | Video | Shot list + pre-flight only (docs/VIDEO_PREFLIGHT.md). Script needs Opus. |
+| 8 | Second-site kit | DONE (docs/SECOND_SITE_CHECKLIST.md). |
+| 9 | Fresh-judge pass | running (JUDGE_PACKET_R3) |
 | 10 | Extras | pending |
 
 ## Test / tsc status
-518 tests passing, tsc clean at start.
+Start: 518 tests. Now: 637 passing, tsc clean, forge lint no issues. Dev redeployed and live-checked 11 Dec (council/G2-wip/LIVE_CHECK.md). Production is still prod-1 and is BEHIND main.
 
 ## Fresh-judge scores
 Before (post-G1, G2-wip packet): 62/100, lineup #1 of 4. After: pending.
