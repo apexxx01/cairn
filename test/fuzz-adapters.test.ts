@@ -15,13 +15,12 @@ vi.mock('@forge/api', () => ({
 vi.mock('../src/adapters/http', async (orig) => ({ ...(await orig<typeof import('../src/adapters/http')>()), jira: h.jira, confluence: h.confluence }));
 
 import { CairnError } from '../src/adapters/errors';
-import { createIssue, ensureParticipantsField, fetchEpicTree, findFieldId, listNumberFields, resetSiteCache, runJqlKeys } from '../src/adapters/jira';
+import { createIssue, ensureParticipantsField, fetchEpicTree, findFieldId, listNumberFields, runJqlKeys } from '../src/adapters/jira';
 import { listSpaces, upsertPage, getPageAdf } from '../src/adapters/confluence';
 
 beforeEach(() => {
   h.jira.mockReset();
   h.confluence.mockReset();
-  resetSiteCache();
 });
 
 const issue = (n: number, extra: Record<string, unknown> = {}) => ({
@@ -83,12 +82,13 @@ describe('fuzz: search paging terminates and never double counts', () => {
     expect(calls.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('DESIGN TRADE-OFF: at most 50 pages x 250 rows (12,500 issues) are read per search; an endless honest stream is cut there, not looped on', async () => {
+  it('REGRESSION an epic with more than 50 pages x 250 rows (12,500 issues) is refused with a clear error, never counted from a partial list', async () => {
     let n = 0;
     const calls = fakeSearch((_t, jql) => (jql.startsWith('parent =') ? { issues: Array.from({ length: 250 }, () => issue(++n + 1)), nextPageToken: `t${n}` } : { issues: [] }));
-    const tree = await fetchEpicTree('FZ-1');
+    const err = await fetchEpicTree('FZ-1').catch((e) => e);
+    expect(err).toMatchObject({ name: 'CairnError', code: 'upstream' });
+    expect(String(err.hint)).toContain('more than 12500');
     expect(calls.filter((c) => c.jql.startsWith('parent = FZ-1')).length).toBe(50);
-    expect(tree).toHaveLength(12_500);
   });
 
   it('malformed pages (issues not an array, null rows, rows without a key, numbers, strings) are skipped, not thrown on', async () => {

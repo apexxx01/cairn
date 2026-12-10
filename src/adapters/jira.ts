@@ -16,20 +16,16 @@ export { assertIssueKey, assertProjectKey };
 // Site + user
 // ---------------------------------------------------------------------------
 
-let siteCache: { at: number; url: string } | null = null;
-
-/** "https://example.atlassian.net" (no trailing slash). Cached for a minute. */
+/**
+ * "https://example.atlassian.net" (no trailing slash). Deliberately NOT cached in a module variable: a warm Forge
+ * process can serve several sites in a row, so any module-level cache of site data could hand one site's address
+ * to another.
+ */
 export async function siteBaseUrl(): Promise<string> {
-  if (siteCache && Date.now() - siteCache.at < 60_000) return siteCache.url;
   const info = await jira<{ baseUrl?: string }>('/rest/api/3/serverInfo');
   const url = String(info?.baseUrl ?? '').replace(/\/+$/, '');
   if (!url) throw new CairnError('upstream', 500, 'serverInfo returned no baseUrl', 'Could not work out this Jira site address. Try again.');
-  siteCache = { at: Date.now(), url };
   return url;
-}
-
-export function resetSiteCache(): void {
-  siteCache = null;
 }
 
 export interface CurrentUser {
@@ -69,6 +65,7 @@ async function searchJql(jql: string, fields: string[], as: As = 'user', propert
   const seenTokens = new Set<string>();
   let nextPageToken: string | undefined;
   let emptyPages = 0;
+  let exhausted = true; // stays true only if the loop ends because MAX_PAGES ran out while Jira had more
   for (let page = 0; page < MAX_PAGES; page++) {
     const body: Record<string, unknown> = { jql, fields, maxResults: PAGE_SIZE };
     if (properties && properties.length > 0) body.properties = properties;
@@ -89,11 +86,26 @@ async function searchJql(jql: string, fields: string[], as: As = 'user', propert
     }
     emptyPages = rows.length === 0 ? emptyPages + 1 : 0;
     const token = res?.nextPageToken;
-    if (typeof token !== 'string' || token === '' || res?.isLast === true) break;
+    if (typeof token !== 'string' || token === '' || res?.isLast === true) {
+      exhausted = false;
+      break;
+    }
     // Stop on a token we have already followed (a loop) and on a run of empty pages (a token that never runs out).
-    if (seenTokens.has(token) || emptyPages >= 3) break;
+    if (seenTokens.has(token) || emptyPages >= 3) {
+      exhausted = false;
+      break;
+    }
     seenTokens.add(token);
     nextPageToken = token;
+  }
+  // A number built from a partial list would be quietly too low, which is the one thing Cairn must never do.
+  if (exhausted) {
+    throw new CairnError(
+      'upstream',
+      500,
+      `search returned more than ${MAX_PAGES * PAGE_SIZE} issues`,
+      `This epic has more than ${MAX_PAGES * PAGE_SIZE} work items, which is more than Cairn can count reliably in one go, so it stopped instead of showing a number that could be too low.`,
+    );
   }
   return out;
 }
@@ -483,8 +495,6 @@ interface RawTransition {
   to?: { statusCategory?: { key?: string } };
 }
 
-const transitionCache = new Map<string, string>(); // "PROJECT:category" -> transition id
-
 async function listTransitions(key: string): Promise<RawTransition[]> {
   const r = await jira<{ transitions?: RawTransition[] }>(route`/rest/api/3/issue/${key}/transitions`);
   return r?.transitions ?? [];
@@ -513,32 +523,22 @@ async function doTransition(key: string, id: string, category: StatusCategory): 
 /**
  * Move an issue to the first workflow transition that lands in `category`. Workflows that don't allow
  * To Do -> Done directly are handled by going via In Progress. Returns false when no path exists.
- * Transition ids are cached per project+category so bulk loads save a lookup per issue.
+ * Nothing is cached between calls (a module-level cache could leak between sites on a warm Forge process).
  */
 export async function transitionToCategory(issueKey: string, category: StatusCategory): Promise<boolean> {
   const key = assertIssueKey(issueKey);
-  const cacheKey = `${key.split('-')[0]}:${category}`;
-  const cached = transitionCache.get(cacheKey);
-  if (cached && (await doTransition(key, cached, category))) return true;
-  transitionCache.delete(cacheKey);
 
   for (let hop = 0; hop < 2; hop++) {
     const all = await listTransitions(key);
     const direct = all.find((t) => t.to?.statusCategory?.key === category);
     if (direct) {
-      const ok = await doTransition(key, direct.id, category);
-      if (ok) transitionCache.set(cacheKey, direct.id);
-      return ok;
+      return doTransition(key, direct.id, category);
     }
     if (category !== 'done') return false;
     const step = all.find((t) => t.to?.statusCategory?.key === 'indeterminate');
     if (!step || !(await doTransition(key, step.id, 'indeterminate'))) return false;
   }
   return false;
-}
-
-export function resetTransitionCache(): void {
-  transitionCache.clear();
 }
 
 // ---------------------------------------------------------------------------
