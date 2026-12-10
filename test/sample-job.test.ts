@@ -478,7 +478,10 @@ describe('startSample', () => {
   const enqueue = (id: string) => j.enqueue(id);
 
   it('makes the sample project, writes the job, enqueues it once and returns the job id at once', async () => {
-    const r = await sampleJob.startSample({}, fakeClock, { enqueue });
+    // siteClock reads the real clock, so pin only Date; otherwise 'today' drifts with the day the suite runs.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(T0);
+    const r = await sampleJob.startSample({}, fakeClock, { enqueue }).finally(() => { vi.useRealTimers(); });
     expect(r.reused).toBe(false);
     expect(r.jobId).toMatch(/[0-9a-f-]{36}/);
     expect(j.createProject).toHaveBeenCalledTimes(1);
