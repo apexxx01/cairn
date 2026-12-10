@@ -314,13 +314,18 @@
     ]
   },
   "panelVisibility": {
-    "finding": "jira:issuePanel is hidden behind the app-actions icon on every issue until opened.",
-    "fix": "A Jira admin opens the panel's ... menu and chooses 'Show for all work items' (Jira docs: only admins see this option).",
-    "verified": "After choosing it on the demo site, a brand-new epic showed the Cairn panel with no click, and a plain Task did not (Epic-only display condition holds).",
+    "finding": "jira:issuePanel is hidden behind the app-actions icon under the epic title until opened. It opens at the bottom of the page.",
+    "adminToggle": "A Jira admin can choose 'Show for all work items' in the panel's menu. It showed the panel without a click for the admin on the demo site. Verified on 10 Dec that a non-admin did not get the same behavior (TM account), so judges must not be told to rely on it.",
+    "judgePath": "Open the epic, click the app-actions icon under the title (second icon in the row after the + button), choose Cairn, scroll to the bottom. Re-verified as non-admin on 10 Dec 2026.",
     "images": [
       "ea3bda6-00-panel-shows-on-new-epic-after-admin-toggle.jpg",
       "ea3bda6-00b-admin-menu-show-for-all-work-items.jpg"
     ],
-    "stillToDo": "JUDGES.md and the Apps page must tell a judge installing on their own site to do this once."
+    "stillToDo": "JUDGES.md and the Apps page must give the icon path; consider a compact jira:issueContext glance so the number is visible without clicking."
+  },
+  "sampleBanner": {
+    "what": "Reports built from an epic labeled cairn-sample carry a warning panel 'Sample data. This report was built from made-up work in Cairn's sample program. Do not present it as real.'",
+    "verified": "Live on the demo site 10 Dec 2026: refreshed the Progress summary report as the non-admin test account; banner shown on the Confluence page. Unit test in test/e2e-core.test.ts (schema-valid, Report CI still passes).",
+    "commit": "1d7fc1e (banner text spelling fixed in the next commit)"
   }
 }

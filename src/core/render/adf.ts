@@ -196,7 +196,7 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string }): AdfDoc
     content.push({
       type: 'panel',
       attrs: { panelType: 'warning' },
-      content: [para(text('Sample data. ', [{ type: 'strong' }]), text('This report was built from made-up work in Cairn\u2019s sample programme. Do not present it as real.'))],
+      content: [para(text('Sample data. ', [{ type: 'strong' }]), text('This report was built from made-up work in Cairn\u2019s sample program. Do not present it as real.'))],
     });
   }
 
