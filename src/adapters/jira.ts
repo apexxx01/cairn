@@ -306,7 +306,9 @@ export async function ensureParticipantsField(): Promise<string | null> {
     type: FLOAT_TYPE,
     searcherKey: NUMBER_SEARCHER,
   };
-  for (const as of ['user', 'app'] as const) {
+  // Only ever as the person who clicked. A 401/403 is never retried as the app: that would let a user who may not
+  // create a site-wide field make Cairn do it for them. (Without a user context at all, jira() itself falls back.)
+  for (const as of ['user'] as const) {
     try {
       const created = await jira<{ id?: string }>('/rest/api/3/field', { method: 'POST', json: body }, as);
       if (created?.id) {

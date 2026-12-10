@@ -141,3 +141,10 @@ Collisions and limits:
 6. Duplicate runners in the sample job. The 20 s heartbeat can go stale during a 30 s Retry-After wait, and the page auto-resumes. Fix: refresh the heartbeat inside `pool` and before each sleep; make `startSample` take a lease with a conditional KVS write (`keyPolicy`) so two tabs cannot both create a project.
 7. Issue-property limits and failures (32 KB, silent `writeProp` catch). Fix: measure `JSON.stringify(grant).length` on write, log and show a panel warning above 24 KB, keep owner account ids in KVS only, and mention the stored data on the privacy page.
 8. Search lag right after writes (Report CI, Run proof and rebuild straight after logging work). Fix: use the search `reconcileIssues` parameter with the keys just written, or retry once on a count mismatch; keep a few seconds between "log work" and "rebuild" in the video.
+
+
+## Fixed after this audit (10 Dec)
+- Module-level site and transition caches removed (tenant isolation).
+- Searches that hit the 12,500-item cap now fail with a clear message instead of returning a partial list.
+- The Participants-field creation no longer retries as the app after a refused user attempt; the sample loader already needs a Jira admin to create the project.
+- Still open: read-modify-write races (grant saves, grants index, gap-task double click), the 1000-child timing on a real site, the sample-job heartbeat during a long 429 wait, and the 32 KB property limit. All ASSUMED.

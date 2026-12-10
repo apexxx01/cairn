@@ -33,7 +33,7 @@ Forge can reuse one running process for several sites in a row, so Cairn keeps n
 Logs carry function names, timings, error messages and a short reason from Atlassian's reply. They do not include tokens or full issue bodies. Error text can include a Jira error message that quotes part of a JQL clause, so a report log can mention a label name. ASSUMED fine; no automated redaction test.
 
 ## Permissions
-Every Jira and Confluence permission the app asks for is listed with a reason in docs/FORGE_AUDIT.md. The two broad Jira ones (manage configuration, manage projects) are used only by the optional sample loader, which runs as the person who clicked it. Actions in a person's name never fall back to the app's own permissions after a 401 or 403. CHECKED-BY-TEST (test/http.test.ts).
+Every Jira and Confluence permission the app asks for is listed with a reason in docs/FORGE_AUDIT.md. The two broad Jira ones (manage configuration, manage projects) are used only by the optional sample loader, which runs as the person who clicked it. Actions in a person's name never fall back to the app's own permissions after a 401 or 403, including when creating the Participants field. CHECKED-BY-TEST (test/http.test.ts, test/fuzz-adapters.test.ts).
 
 ## Dependencies
 `npm audit --omit=dev` (10 Dec) reports only moderate findings in packages that arrive through Forge's own `@forge/*` toolchain (css-what through cheerio). They are not imported by Cairn's code, and the suggested fix is a breaking major upgrade of `@forge/bridge`, so it is deferred to avoid freezing-week breakage. Lockfile is committed. Re-run before submission.

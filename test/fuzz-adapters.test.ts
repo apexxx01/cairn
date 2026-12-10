@@ -254,6 +254,22 @@ describe('fuzz: creating things', () => {
   });
 });
 
+describe('permissions: a refused user is never retried as the app', () => {
+  it('REGRESSION a 403 on creating the Participants field is not retried with the app permissions', async () => {
+    const asUsed: string[] = [];
+    h.jira.mockImplementation(async (path: unknown, init: { method?: string } | undefined, as?: string) => {
+      const p = typeof path === 'string' ? path : (path as { value: string }).value;
+      if (p.startsWith('/rest/api/3/field') && init?.method === 'POST') {
+        asUsed.push(as ?? 'user');
+        throw new CairnError('forbidden', 403, 'no', 'x');
+      }
+      return { values: [], isLast: true };
+    });
+    await expect(ensureParticipantsField()).resolves.toBeNull();
+    expect(asUsed).toEqual(['user']);
+  });
+});
+
 describe('fuzz: Confluence paging and pages', () => {
   const space = (n: number, type = 'global') => ({ id: String(n), key: `S${n}`, name: `Space ${n}`, type });
 
