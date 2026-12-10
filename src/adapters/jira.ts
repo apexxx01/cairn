@@ -65,19 +65,35 @@ const MAX_PAGES = 50;
 
 async function searchJql(jql: string, fields: string[], as: As = 'user', properties?: string[]): Promise<any[]> {
   const out: any[] = [];
+  const seenKeys = new Set<string>();
+  const seenTokens = new Set<string>();
   let nextPageToken: string | undefined;
+  let emptyPages = 0;
   for (let page = 0; page < MAX_PAGES; page++) {
     const body: Record<string, unknown> = { jql, fields, maxResults: PAGE_SIZE };
     if (properties && properties.length > 0) body.properties = properties;
     if (nextPageToken) body.nextPageToken = nextPageToken;
     const res = await jira<{ issues?: any[]; nextPageToken?: string; isLast?: boolean }>(
       '/rest/api/3/search/jql',
-      { method: 'POST', json: body },
+      { method: 'POST', json: body, idempotent: true }, // search only reads: safe to retry on a 502/503/504
       as,
     );
-    out.push(...(res?.issues ?? []));
-    if (!res?.nextPageToken || res.isLast === true) break;
-    nextPageToken = res.nextPageToken;
+    const rows = Array.isArray(res?.issues) ? res.issues : [];
+    // An issue appears once however many pages repeat it (a repeated page must not double a count); anything that is
+    // not an object with a key is dropped rather than crashing the whole report.
+    for (const r of rows) {
+      const key = r && typeof r === 'object' ? (r as { key?: unknown }).key : undefined;
+      if (typeof key !== 'string' || seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      out.push(r);
+    }
+    emptyPages = rows.length === 0 ? emptyPages + 1 : 0;
+    const token = res?.nextPageToken;
+    if (typeof token !== 'string' || token === '' || res?.isLast === true) break;
+    // Stop on a token we have already followed (a loop) and on a run of empty pages (a token that never runs out).
+    if (seenTokens.has(token) || emptyPages >= 3) break;
+    seenTokens.add(token);
+    nextPageToken = token;
   }
   return out;
 }
@@ -224,8 +240,8 @@ export async function findFieldId(name: string): Promise<string | null> {
     const r = await jira<{ values?: typeof matches; isLast?: boolean }>(
       route`/rest/api/3/field/search?query=${name}&type=custom&startAt=${String(startAt)}&maxResults=50`,
     );
-    const values = r?.values ?? [];
-    matches.push(...values.filter((f) => f.name.trim().toLowerCase() === want));
+    const values = Array.isArray(r?.values) ? r.values : [];
+    matches.push(...values.filter((f) => typeof f?.name === 'string' && f.name.trim().toLowerCase() === want));
     if (r?.isLast !== false || values.length === 0) break;
   }
   if (matches.length === 0) return null;
@@ -244,9 +260,9 @@ export async function listNumberFields(): Promise<Array<{ id: string; name: stri
     const r = await jira<{ values?: Array<{ id: string; name: string; schema?: { type?: string; customId?: number } }>; isLast?: boolean }>(
       route`/rest/api/3/field/search?type=custom&startAt=${String(startAt)}&maxResults=50`,
     );
-    const values = r?.values ?? [];
+    const values = Array.isArray(r?.values) ? r.values : [];
     for (const f of values) {
-      if (f.schema?.type === 'number' && f.name?.trim()) {
+      if (f?.schema?.type === 'number' && typeof f.name === 'string' && f.name.trim()) {
         found.push({ id: f.id, name: f.name.trim(), customId: f.schema?.customId ?? Number.MAX_SAFE_INTEGER });
       }
     }
@@ -391,9 +407,15 @@ export async function createIssue(input: CreateIssueInput): Promise<CreatedIssue
   const attempt = async (): Promise<{ key: string; id: string }> =>
     jira('/rest/api/3/issue', { method: 'POST', json: properties ? { fields, properties } : { fields } });
 
+  const created = (r: { key?: unknown; id?: unknown } | null): { key: string; id: string } => {
+    if (!r || typeof r.key !== 'string' || r.key === '') {
+      throw new CairnError('upstream', 200, 'Jira created an issue but returned no key', 'Atlassian sent an unexpected response. Check the project before trying again.');
+    }
+    return { key: r.key, id: String(r.id ?? '') };
+  };
   try {
-    const r = await attempt();
-    return { key: r.key, id: String(r.id), participantsSet: wantParticipants, assigneeSet: wantAssignee };
+    const r = created(await attempt());
+    return { key: r.key, id: r.id, participantsSet: wantParticipants, assigneeSet: wantAssignee };
   } catch (e) {
     // A 400 about the assignee or the custom field: retry without the optional parts.
     if (isCairnError(e) && e.status === 400 && (wantAssignee || wantParticipants)) {
@@ -409,8 +431,8 @@ export async function createIssue(input: CreateIssueInput): Promise<CreatedIssue
         assigneeSet = false;
       }
       if (participantsSet === wantParticipants && assigneeSet === wantAssignee) throw e; // nothing we could drop
-      const r = await attempt();
-      return { key: r.key, id: String(r.id), participantsSet, assigneeSet };
+      const r = created(await attempt());
+      return { key: r.key, id: r.id, participantsSet, assigneeSet };
     }
     throw e;
   }

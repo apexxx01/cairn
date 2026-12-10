@@ -45,16 +45,23 @@ async function webUrl(raw: any, pageId: string): Promise<string> {
 export async function listSpaces(): Promise<SpaceLite[]> {
   const out: SpaceLite[] = [];
   let next: string | null = null;
+  const seenIds = new Set<string>();
+  const followed = new Set<string>();
   for (let page = 0; page < 5; page++) {
     const res: any = await confluence(
       next ? assumeTrustedRoute(next) : route`/wiki/api/v2/spaces?limit=100&status=current&sort=name`,
     );
-    for (const s of res?.results ?? []) {
-      if (s.type === 'knowledge_base' || s.type === 'system') continue;
-      out.push({ id: String(s.id), key: String(s.key), name: String(s.name ?? s.key), type: String(s.type ?? 'global') });
+    for (const s of Array.isArray(res?.results) ? res.results : []) {
+      if (!s || typeof s !== 'object' || s.type === 'knowledge_base' || s.type === 'system') continue;
+      const id = String(s.id);
+      if (seenIds.has(id)) continue; // a repeated page must not list a space twice
+      seenIds.add(id);
+      out.push({ id, key: String(s.key), name: String(s.name ?? s.key), type: String(s.type ?? 'global') });
     }
-    next = typeof res?._links?.next === 'string' && res._links.next.startsWith('/wiki/') ? res._links.next : null;
+    const link: unknown = res?._links?.next;
+    next = typeof link === 'string' && link.startsWith('/wiki/') && !followed.has(link) ? link : null;
     if (!next) break;
+    followed.add(next);
   }
   return out;
 }
@@ -73,6 +80,9 @@ async function createPage(spaceId: string, title: string, adf: unknown): Promise
         method: 'POST',
         json: { spaceId, status: 'current', title: t, body: pageBody(adf) },
       });
+      if (!r || (typeof r.id !== 'string' && typeof r.id !== 'number')) {
+        throw new CairnError('upstream', 200, 'Confluence created a page but returned no id', 'Atlassian sent an unexpected response. Try again.');
+      }
       const id = String(r.id);
       return { pageId: id, url: await webUrl(r, id), title: String(r.title ?? t), version: Number(r.version?.number ?? 1), created: true };
     } catch (e) {

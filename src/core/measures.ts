@@ -447,6 +447,27 @@ export function suggestMappings(input: SuggestInput): Record<string, Suggestion[
 }
 
 // ---------------------------------------------------------------------------
+// A number somebody typed into a box
+// ---------------------------------------------------------------------------
+
+const PLAIN_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
+const GROUPED_NUMBER = /^[+-]?\d{1,3}(?:,\d{3})+(?:\.\d*)?$/;
+
+/**
+ * A figure typed by hand: "120", "1,250", "37.5", -4. Returns null for anything else, including blank text (which
+ * Number() would read as 0), hex or exponent forms, "1,2,3", and "37,5" (a decimal comma that stripping commas would
+ * silently turn into 375). Thousands commas are only accepted in proper groups of three.
+ */
+export function parseTypedNumber(raw: unknown): number | null {
+  if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
+  if (typeof raw !== 'string') return null;
+  const t = raw.trim();
+  if (!PLAIN_NUMBER.test(t) && !GROUPED_NUMBER.test(t)) return null;
+  const n = Number(t.replace(/,/g, ''));
+  return Number.isFinite(n) ? n : null;
+}
+
+// ---------------------------------------------------------------------------
 // validateSource
 // ---------------------------------------------------------------------------
 

@@ -20,6 +20,7 @@ import { check } from './core/ci';
 import { evaluate, selectIssues, unclassified as unclassifiedOf } from './core/engine';
 import {
   describeMeasureSource,
+  parseTypedNumber,
   sameSource,
   scanEpic,
   suggestMappings,
@@ -32,7 +33,7 @@ import { localDate, resolvePeriod } from './core/period';
 import { compareKeys, summarize, type ProofRow, type ProofSummary } from './core/proof';
 import { METRIC_LIBRARY, PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
 import { extractNarratives } from './core/narrative';
-import { toAdf, type AdfNode } from './core/render/adf';
+import { httpUrlOrNull, toAdf, type AdfNode } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
 import { toJobView, isActive as isJobActive, type JobView } from './core/sampleJob';
@@ -1137,20 +1138,20 @@ export interface ManualInput {
   evidenceUrl?: unknown;
 }
 
-function checkedManual(input: ManualInput, enteredBy: string | null, accountId: string, now: string): ManualValue | null {
-  if (input.value === undefined || input.value === null || input.value === '') return null;
-  const value = typeof input.value === 'number' ? input.value : Number(String(input.value).replace(/,/g, '').trim());
-  if (!Number.isFinite(value) || Math.abs(value) > 1e12) {
+export function checkedManual(input: ManualInput, enteredBy: string | null, accountId: string, now: string): ManualValue | null {
+  if (input.value === undefined || input.value === null || (typeof input.value === 'string' && input.value.trim() === '')) return null;
+  const value = parseTypedNumber(input.value);
+  if (value === null || Math.abs(value) > 1e12) {
     throw new CairnError('invalid_input', 400, 'That is not a number', 'Type a plain number, like 120 or 37.5.');
   }
   const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 200) : null;
   let evidenceUrl: string | null = null;
   if (typeof input.evidenceUrl === 'string' && input.evidenceUrl.trim()) {
-    const raw = input.evidenceUrl.trim();
-    if (!/^https?:\/\//i.test(raw) || raw.length > 500) {
+    const safe = httpUrlOrNull(input.evidenceUrl, 500);
+    if (!safe) {
       throw new CairnError('invalid_input', 400, 'That link does not look right', 'Paste a full web address that starts with https://.');
     }
-    evidenceUrl = raw;
+    evidenceUrl = safe;
   }
   return { value, ownerAccountId: accountId, enteredBy, evidenceUrl, note, updatedAt: now };
 }

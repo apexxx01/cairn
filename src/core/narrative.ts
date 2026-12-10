@@ -8,18 +8,28 @@ import type { AdfNode } from './render/adf';
 
 export const PLACEHOLDER_PREFIX = 'Write your answer here';
 
-const norm = (s: string): string => s.replace(/\s+/g, ' ').trim().toLowerCase();
+/** Invisible characters editors and pasting add: zero-width, bidi marks and embeddings, byte-order mark. */
+const INVISIBLE = /[\u200b-\u200f\u202a-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/g;
+
+/** Heading comparison key: same letters in any Unicode form, no invisible marks, one space, lower case. */
+const norm = (s: string): string => s.normalize('NFC').replace(INVISIBLE, '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+const isNode = (n: unknown): n is AdfNode => typeof n === 'object' && n !== null;
+
+/** Child nodes of a node, tolerating a malformed page (null children, a non-array `content`). */
+const kids = (n: AdfNode): AdfNode[] => (Array.isArray(n.content) ? n.content.filter(isNode) : []);
 
 function textOf(n: AdfNode): string {
-  if (n.type === 'text') return n.text ?? '';
-  return (n.content ?? []).map(textOf).join('');
+  if (!isNode(n)) return '';
+  if (n.type === 'text') return typeof n.text === 'string' ? n.text : '';
+  return kids(n).map(textOf).join('');
 }
 
 /** Blocks that end a narrative section: the next heading, a rule, the table of figures or the uncounted-work box. */
 const BOUNDARY = new Set(['heading', 'rule', 'table', 'expand']);
 
 function hasWords(n: AdfNode): boolean {
-  return textOf(n).trim().length > 0 || (n.content ?? []).some((c) => c.type === 'mention' || c.type === 'inlineCard');
+  return textOf(n).trim().length > 0 || kids(n).some((c) => c.type === 'mention' || c.type === 'inlineCard');
 }
 
 /** Cairn's own prompt block (a paragraph on older pages, a note panel on new ones). */
@@ -41,7 +51,7 @@ export function isPlaceholderOnly(nodes: AdfNode[]): boolean {
  */
 export function extractNarratives(pageAdf: unknown, items: Array<{ id: string; heading: string }>): Record<string, AdfNode[]> {
   const doc = pageAdf as AdfNode | null;
-  const blocks = doc && Array.isArray(doc.content) ? doc.content : [];
+  const blocks = doc && isNode(doc) ? kids(doc) : [];
   const queues = new Map<string, string[]>();
   for (const it of items) {
     const key = norm(it.heading.trim() || 'Narrative');

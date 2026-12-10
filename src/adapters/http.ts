@@ -4,7 +4,7 @@
  * - `as: 'user'` (default) runs with the viewing user's permissions; `as: 'app'` with the app's own.
  *   If a user context is not available at all (asUser() itself throws, e.g. a scheduled run) the call
  *   falls back to the app. An HTTP 401/403 is NEVER retried as the app: that would escalate permissions.
- * - Non-2xx responses throw CairnError with a human hint. 429 is retried (twice, short waits).
+ * - Non-2xx responses throw CairnError with a human hint. 429 is retried (twice, short waits), and so is a 502/503/504 on a GET.
  * - Callers build dynamic paths with the `route` tag from @forge/api (it escapes interpolations).
  *   A plain string is treated as a trusted, already-encoded static path.
  */
@@ -32,6 +32,8 @@ export interface HttpInit {
   /** Serialised to JSON with the right headers. */
   json?: unknown;
   headers?: Record<string, string>;
+  /** A POST that only reads (Jira's search endpoint): safe to repeat after a 502/503/504, like a GET. */
+  idempotent?: boolean;
 }
 
 // Interactive calls (a resolver has 25 s) retry briefly. The background worker (up to 900 s) can afford to
@@ -149,7 +151,10 @@ async function send<T>(product: Product, path: Route | string, init: HttpInit, r
     }
 
     const patient = actorScope.getStore() === 'app';
-    if (res.status === 429 && attempt < (patient ? APP_MAX_RETRIES : MAX_RETRIES)) {
+    // 429 means "not processed", so any method may retry. A 502/503/504 may or may not have been processed, so only a
+    // read (a GET, or a POST marked idempotent, like search) retries: repeating a POST could create a second issue or page.
+    const retryable = res.status === 429 || ((method === 'GET' || init.idempotent === true) && (res.status === 502 || res.status === 503 || res.status === 504));
+    if (retryable && attempt < (patient ? APP_MAX_RETRIES : MAX_RETRIES)) {
       const raw = res.headers.get('retry-after');
       const ra = raw === null || raw.trim() === '' ? NaN : Number(raw);
       const base = Number.isFinite(ra) && ra >= 0 ? ra * 1000 : patient ? 1000 * 2 ** attempt : 500 * (attempt + 1);
@@ -158,7 +163,13 @@ async function send<T>(product: Product, path: Route | string, init: HttpInit, r
       continue;
     }
 
-    const text = await res.text();
+    let text: string;
+    try {
+      text = await res.text();
+    } catch (e) {
+      // The connection dropped mid-body: report it like any other network failure instead of leaking a raw error.
+      throw new CairnError('network', 0, `${product} ${method} ${route.value.split('?')[0]} failed reading the response: ${e instanceof Error ? e.message : String(e)}`, "Couldn't reach Atlassian. Try again in a moment.");
+    }
     if (!res.ok) throw errorFor(product, method, res.status, errorDetail(text), route.value.split('?')[0] ?? '');
     if (res.status === 204 || text.trim() === '') return null as T;
     try {

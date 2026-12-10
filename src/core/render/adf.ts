@@ -86,6 +86,29 @@ export function withMetricParam(url: string, metricId: string): string {
   return `${base}${sep}${CAIRN_METRIC_PARAM}=${encodeURIComponent(metricId)}${hash}`;
 }
 
+/**
+ * The one gate for any address that becomes a link mark in the page: plain http(s) only. Returns the normalised
+ * address (lower-case scheme and host, characters percent-encoded) or null. Rejects javascript:, data:, vbscript:,
+ * file:, relative and scheme-less text, anything with whitespace or control characters inside, embedded
+ * user:password@ credentials (a spoofing trick), and addresses over `maxLength`. The default cap is generous because Cairn's own Jira search links can be long (25 labels of 255
+ * characters, percent-encoded); the hand-typed link box passes a tighter 500.
+ */
+export function httpUrlOrNull(raw: unknown, maxLength = 100_000): string | null {
+  if (typeof raw !== 'string') return null;
+  const s = raw.trim();
+  if (s.length === 0 || s.length > maxLength) return null;
+  if (!/^https?:\/\//i.test(s)) return null;
+  if (/[\s\u0000-\u001f\u007f-\u009f\u2028\u2029\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/.test(s)) return null;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  if ((u.protocol !== 'http:' && u.protocol !== 'https:') || u.hostname === '' || u.username !== '' || u.password !== '') return null;
+  return u.href;
+}
+
 function trimSlash(s: string): string {
   return s.replace(/\/+$/, '');
 }
@@ -115,7 +138,7 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
   let statusSeq = 0;
 
   const markerHref = (r: MetricResult): string =>
-    withMetricParam(r.evidence.url ?? browse(model.epicKey), r.metricId);
+    withMetricParam(httpUrlOrNull(r.evidence.url) ?? browse(model.epicKey), r.metricId);
 
   const evidenceCell = (r: MetricResult): AdfNode => {
     const inline: AdfNode[] = [];
@@ -129,9 +152,10 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
             : 'Counted from Jira'
         : 'No evidence yet');
     inline.push(text(note));
-    if (r.evidence.url) {
+    const evidenceHref = httpUrlOrNull(r.evidence.url);
+    if (evidenceHref) {
       inline.push(text(' '));
-      inline.push(text('View in Jira', [link(r.evidence.url)]));
+      inline.push(text('View in Jira', [link(evidenceHref)]));
     }
     return { type: 'tableCell', content: [para(...inline)] };
   };
@@ -234,8 +258,8 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
         content.push({ type: 'paragraph', content: [] });
       } else {
         const paras = n.text
-          .split(/\n\s*\n/)
-          .map((p) => p.replace(/\s*\n\s*/g, ' ').trim())
+          .split(/\n\s*\n/) // a blank line starts a new paragraph; single line breaks are joined below (linear: no \s*\n regex)
+          .map((p) => p.split('\n').map((line) => line.trim()).filter((line) => line.length > 0).join(' '))
           .filter((p) => p.length > 0);
         for (const p of paras) content.push(para(text(p)));
       }

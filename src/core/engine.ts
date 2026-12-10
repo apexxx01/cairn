@@ -74,38 +74,56 @@ export function matchesFilter(issue: IssueLite, filter: IssueFilter): boolean {
 }
 
 function inWindow(issue: IssueLite, windowOn: WindowOn, period: Period, timezone: string): boolean {
-  switch (windowOn) {
-    case 'none':
-      return true;
-    case 'created':
-      return inPeriod(issue.created, period, timezone);
-    case 'resolved':
-      return inPeriod(issue.resolved, period, timezone);
+  try {
+    switch (windowOn) {
+      case 'none':
+        return true;
+      case 'created':
+        return inPeriod(issue.created, period, timezone);
+      case 'resolved':
+        return inPeriod(issue.resolved, period, timezone);
+    }
+  } catch (e) {
+    // A timestamp that cannot be read counts as "no date", like a missing resolved date. Letting the RangeError out would
+    // reach the user as "the reporting period is not valid", which is the wrong thing to tell them.
+    if (e instanceof RangeError) return false;
+    throw e;
   }
 }
 
 /** The one definition of "issues this source counts". */
 export function selectIssues(source: SelectingSource, ctx: EvalContext): IssueLite[] {
-  return ctx.issues.filter(
-    (i) =>
-      i.parentKey === ctx.epicKey &&
-      matchesFilter(i, source.filter) &&
-      inWindow(i, source.windowOn, ctx.period, ctx.timezone),
-  );
+  // An issue is one issue however many times a paged fetch repeated it: Jira's own search returns each key once, and
+  // unclassified() also takes the first copy of a key, so both agree on which copy that is.
+  const seen = new Set<string>();
+  return ctx.issues.filter((i) => {
+    if (seen.has(i.key)) return false;
+    seen.add(i.key);
+    return i.parentKey === ctx.epicKey && matchesFilter(i, source.filter) && inWindow(i, source.windowOn, ctx.period, ctx.timezone);
+  });
 }
 
 // ---------------------------------------------------------------------------
 // JQL
 // ---------------------------------------------------------------------------
 
-/** Quote a JQL string literal: double quotes, backslash-escaping backslashes, quotes and control chars. */
+/**
+ * Control characters, DEL and C1, the Unicode line separators, and lone surrogates (which make encodeURIComponent
+ * throw when the JQL goes into an evidence link). All are written as \uXXXX escapes, never raw.
+ */
+const UNSAFE_CHAR = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g;
+
+/** Quote a JQL string literal: double quotes, backslash-escaping backslashes, quotes and unsafe characters. */
 function q(value: string): string {
   const escaped = value
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
-    .replace(/\t/g, '\\t');
+    .replace(UNSAFE_CHAR, (c) => {
+      if (c === '\n') return '\\n';
+      if (c === '\r') return '\\r';
+      if (c === '\t') return '\\t';
+      return `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`;
+    });
   return `"${escaped}"`;
 }
 

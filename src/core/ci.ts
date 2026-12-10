@@ -31,8 +31,8 @@ export function parseNumber(raw: string): number | null {
 }
 
 function markerOf(node: Json): string | null {
-  for (const mk of node.marks ?? []) {
-    if (mk.type !== 'link') continue;
+  for (const mk of Array.isArray(node.marks) ? node.marks : []) {
+    if (!mk || mk.type !== 'link') continue;
     const href = mk.attrs?.href;
     if (typeof href !== 'string') continue;
     const m = MARKER_RE.exec(href);
@@ -47,14 +47,17 @@ function markerOf(node: Json): string | null {
   return null;
 }
 
+/** Child nodes, tolerating a malformed page (null children, a non-array `content`): a bad page is "not matched", never a crash. */
+const kids = (n: Json): Json[] => (Array.isArray(n.content) ? n.content.filter((c): c is Json => typeof c === 'object' && c !== null) : []);
+
 function textOf(n: Json): string {
-  if (n.type === 'text') return n.text ?? '';
+  if (typeof n !== 'object' || n === null) return '';
+  if (n.type === 'text') return typeof n.text === 'string' ? n.text : '';
   if (n.type === 'status') return String(n.attrs?.text ?? '');
-  return (n.content ?? []).map(textOf).join('');
+  return kids(n).map(textOf).join('');
 }
 const hasMissingStatus = (n: Json): boolean =>
-  (n.type === 'status' && /^missing$/i.test(String(n.attrs?.text ?? '').trim())) ||
-  (n.content ?? []).some(hasMissingStatus);
+  (n.type === 'status' && /^missing$/i.test(String(n.attrs?.text ?? '').trim())) || kids(n).some(hasMissingStatus);
 
 interface Occurrence {
   metricId: string;
@@ -75,14 +78,14 @@ function scan(root: unknown): { occ: Occurrence[]; rows: PageRow[] } {
   const collect = (n: Json, out: { id: string; text: string }[]) => {
     if (n.type === 'text') {
       const id = markerOf(n);
-      if (id !== null) out.push({ id, text: n.text ?? '' });
+      if (id !== null) out.push({ id, text: typeof n.text === 'string' ? n.text : '' });
     }
-    (n.content ?? []).forEach((c) => collect(c, out));
+    kids(n).forEach((c) => collect(c, out));
   };
   const walk = (n: Json) => {
     if (!n || typeof n !== 'object') return;
     if (n.type === 'tableRow') {
-      const cells = n.content ?? [];
+      const cells = kids(n);
       const first = cells[0];
       rows.push({
         label: first ? textOf(first) : '',
@@ -111,10 +114,10 @@ function scan(root: unknown): { occ: Occurrence[]; rows: PageRow[] } {
     }
     if (n.type === 'text') {
       const id = markerOf(n);
-      if (id !== null) occ.push({ metricId: id, text: n.text ?? '', missing: false });
+      if (id !== null) occ.push({ metricId: id, text: typeof n.text === 'string' ? n.text : '', missing: false });
       return;
     }
-    (n.content ?? []).forEach(walk);
+    kids(n).forEach(walk);
   };
   walk(root as Json);
   return { occ, rows };
@@ -206,7 +209,8 @@ export function checkNarratives(input: { pageAdf: unknown; ledger: ReportModel }
       const n = Number(raw.replace(/,/g, ''));
       const fam = families.get((m[2] as string).toLowerCase());
       if (!fam || !Number.isFinite(n)) continue;
-      const before = /([A-Za-z]+)\s*$/.exec(text.slice(0, m.index))?.[1];
+      // A bounded window: label words are short, and an unbounded `([A-Za-z]+)\s*$` scan is quadratic on a long run of letters.
+      const before = /([A-Za-z]+)\s*$/.exec(text.slice(Math.max(0, m.index - 40), m.index))?.[1];
       if (before && LABEL_WORDS.has(before.toLowerCase()) && !raw.includes(',')) {
         if (/^[A-Z]/.test(before) || (Number.isInteger(n) && n <= SMALL_LABEL_MAX)) continue;
       }
