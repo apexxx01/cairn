@@ -168,3 +168,14 @@ describe('toAdf structure', () => {
     expect(d.content!.some((n) => n.type === 'expand')).toBe(false);
   });
 });
+
+describe('work not counted box', () => {
+  it('opens with a plain explanation that this is not an error', async () => {
+    const { NOT_COUNTED_EXPLAINER } = await import('../src/core/render/adf');
+    const sm = sampleModel();
+    const m = { ...sm, unclassified: { count: 2, issueKeys: ['LIT-5', 'LIT-6'], truncated: false } };
+    const d = JSON.stringify(toAdf(m, { siteBaseUrl: SITE }));
+    expect(d).toContain(NOT_COUNTED_EXPLAINER);
+    expect(NOT_COUNTED_EXPLAINER).toMatch(/not an error/);
+  });
+});

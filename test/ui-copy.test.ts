@@ -166,3 +166,14 @@ describe('error shaping', () => {
     expect(toApiError(new Error('boom')).message).toBe('boom');
   });
 });
+
+import { FIRST_RUN_STEPS } from '../src/ui/copy';
+describe('first-run steps', () => {
+  it('are three, plain, and never say "template"', () => {
+    expect(FIRST_RUN_STEPS).toHaveLength(3);
+    for (const st of FIRST_RUN_STEPS) {
+      expect(`${st.title} ${st.body}`).not.toMatch(/template|jql|ADF|KVS|resolver/i);
+      expect(st.body.length).toBeLessThan(200);
+    }
+  });
+});

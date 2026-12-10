@@ -515,3 +515,10 @@ export function preferredSpaceId(
   if (best) return best.id;
   return (spaces.find((s) => !TEMPLATE_LIKE.test(s.name)) ?? spaces[0])!.id;
 }
+
+/** The three steps shown on the home page until the first program exists. Plain words, no product jargon. */
+export const FIRST_RUN_STEPS: ReadonlyArray<{ title: string; body: string }> = [
+  { title: 'Pick a program', body: 'Open any epic in Jira and use the Cairn card to choose which funders get a report.' },
+  { title: 'Build the report', body: 'Cairn writes it in Confluence. Every number links to the Jira work behind it, and a red line means Jira has nothing for it yet.' },
+  { title: 'Fill the gap, then check', body: 'One click files a Jira task for the person who knows. Report CI on the page flags any number that no longer matches Jira.' },
+];

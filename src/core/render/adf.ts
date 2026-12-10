@@ -132,6 +132,10 @@ const MISSING_REASON: Record<string, string> = {
 // Renderer
 // ---------------------------------------------------------------------------
 
+/** Shown inside the "Work not counted" box so a funder or a new colleague knows this is not an error. */
+export const NOT_COUNTED_EXPLAINER =
+  'These work items sit under the program but none of the numbers above counted them. That is not an error: each number counts only the items that match its rule (see its Evidence line). Subtasks, other labels and work still in progress usually land here.';
+
 export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Record<string, AdfNode[]> }): AdfDoc {
   const site = trimSlash(opts.siteBaseUrl);
   const browse = (key: string) => `${site}/browse/${encodeURIComponent(key)}`;
@@ -270,7 +274,9 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
   const u = model.unclassified;
   if (u.count > 0) {
     content.push({ type: 'rule' });
-    const inner: AdfNode[] = [];
+    const inner: AdfNode[] = [
+      para(text(NOT_COUNTED_EXPLAINER)),
+    ];
     if (u.issueKeys.length > 0) {
       inner.push({
         type: 'bulletList',
@@ -283,7 +289,6 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
     if (u.truncated || u.issueKeys.length < u.count) {
       inner.push(para(text(`Showing ${u.issueKeys.length} of ${u.count} issues.`)));
     }
-    if (inner.length === 0) inner.push(para(text('These issues are not counted in any measure.')));
     content.push({
       type: 'expand',
       attrs: { title: `Work not counted in any measure (${u.count})` },

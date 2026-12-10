@@ -8,7 +8,6 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
-  EmptyState,
   Heading,
   Inline,
   Link,
@@ -18,10 +17,11 @@ import ForgeReconciler, {
   SectionMessage,
   Spinner,
   Stack,
+  Strong,
   Text,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import { HOME_INTRO, errorHint, formatReadiness, grantSummary, progressValue, readyLozenge, toApiError } from './copy';
+import { FIRST_RUN_STEPS, HOME_INTRO, errorHint, formatReadiness, grantSummary, progressValue, readyLozenge, toApiError } from './copy';
 import type { ApiError, ApiResult, HomeGrantInfo, HomeState } from './copy';
 import { SampleLoader } from './sample-loader';
 import { card } from './styles';
@@ -205,11 +205,19 @@ const App = () => {
           </Inline>
         </Inline>
         {home.grants.length === 0 ? (
-          <EmptyState
-            header="No programs yet"
-            description="Open any epic and use the Cairn card to choose your funders, or load the sample program above to see how it works."
-            width="narrow"
-          />
+          <Stack space="space.150">
+            <Heading size="small" as="h3">
+              How it works
+            </Heading>
+            <Stack space="space.100">
+              {FIRST_RUN_STEPS.map((step, i) => (
+                <Text key={step.title}>
+                  <Strong>{`Step ${i + 1}: ${step.title}.`}</Strong> {step.body}
+                </Text>
+              ))}
+            </Stack>
+            <Text color="color.text.subtle">No programs yet. Open an epic, or load the sample program above to see these steps on made-up data.</Text>
+          </Stack>
         ) : (
           <Stack space="space.150">
             {home.grants.map((g) => (
