@@ -1077,7 +1077,7 @@ export async function runProof(epicKey: string): Promise<{ rows: ProofRow[]; sum
   const prep = await prepare(key, grant);
   const ids = [...new Set(grant.funderIds.flatMap((f) => profileMetricIds(requireFunder(grant, f))))];
   const skipped: ProofSummary['skipped'] = [];
-  const jobs: Array<{ metricId: string; label: string; jql: string; url: string | null; keys: string[]; truncated: boolean }> = [];
+  const jobs: Array<{ metricId: string; label: string; jql: string; url: string | null; keys: string[]; truncated: boolean; value: number | null; unit: string | null }> = [];
   for (const id of ids) {
     const def = grant.metrics[id];
     if (!def) continue;
@@ -1094,6 +1094,8 @@ export async function runProof(epicKey: string): Promise<{ rows: ProofRow[]; sum
       url: r.evidence.url,
       keys: r.evidence.issueKeys,
       truncated: r.evidence.truncated,
+      value: r.value,
+      unit: def.unit ?? null,
     });
   }
   const rows: ProofRow[] = [];
@@ -1102,7 +1104,7 @@ export async function runProof(epicKey: string): Promise<{ rows: ProofRow[]; sum
     while (next < jobs.length) {
       const j = jobs[next++] as (typeof jobs)[number];
       const jiraKeys = await runJqlKeys(j.jql);
-      rows.push(compareKeys({ metricId: j.metricId, label: j.label, cairnKeys: j.keys, truncated: j.truncated, jiraKeys, jql: j.jql, url: j.url }));
+      rows.push(compareKeys({ metricId: j.metricId, label: j.label, cairnKeys: j.keys, truncated: j.truncated, jiraKeys, jql: j.jql, url: j.url, value: j.value, unit: j.unit }));
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, worker));

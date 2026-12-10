@@ -623,6 +623,8 @@ interface ProofView {
     cairnCount: number;
     jiraCount: number;
     agree: boolean;
+    value: number | null;
+    unit: string | null;
     jql: string;
     url: string | null;
     explain?: string;
@@ -646,8 +648,14 @@ const ProofResult = ({ proof }: { proof: ProofView }) => {
       </SectionMessage>
       {proof.rows.map((r) => (
         <Stack key={r.metricId} space="space.025">
-          <Text>
-            {r.label}: Cairn {r.cairnCount}, Jira {r.jiraCount}
+          <Text weight="bold">
+            {r.label}
+            {r.value !== null ? `: ${r.value}${r.unit ? ` ${r.unit}` : ''}` : ''}
+          </Text>
+          <Text size="small" color="color.text.subtle">
+            {r.agree
+              ? `Jira's search returns the same ${r.jiraCount} issue${r.jiraCount === 1 ? '' : 's'} Cairn counted.`
+              : `Cairn counted ${r.cairnCount} issue${r.cairnCount === 1 ? '' : 's'}; Jira's search returns ${r.jiraCount}.`}
           </Text>
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Lozenge appearance={r.agree ? 'success' : 'removed'}>{r.agree ? 'Match' : 'Differs'}</Lozenge>

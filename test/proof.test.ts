@@ -7,7 +7,7 @@ describe('Run proof comparison', () => {
   it('agrees when both sides return the same set, in any order', () => {
     const r = compareKeys({ ...base, cairnKeys: ['A-3', 'A-2'], jiraKeys: ['A-2', 'A-3'], truncated: false });
     expect(r.agree).toBe(true);
-    expect(explainRow(r)).toContain('same 2 items');
+    expect(explainRow(r)).toContain('same 2 issues');
   });
   it('flags a key only one side has, and names it', () => {
     const r = compareKeys({ ...base, cairnKeys: ['A-2', 'A-9'], jiraKeys: ['A-2', 'A-3'], truncated: false });

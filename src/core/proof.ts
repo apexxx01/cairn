@@ -11,6 +11,9 @@ export interface ProofRow {
   /** How many issues Jira's own search returned for the same query. */
   jiraCount: number;
   agree: boolean;
+  /** The number Cairn reports for this measure (a sum or a count of people can differ from the issue count). */
+  value: number | null;
+  unit: string | null;
   /** At most 5 keys each, for the "why not" explanation. */
   onlyCairn: string[];
   onlyJira: string[];
@@ -38,6 +41,8 @@ export function compareKeys(input: {
   jiraKeys: string[];
   jql: string;
   url: string | null;
+  value?: number | null;
+  unit?: string | null;
 }): ProofRow {
   const cairn = new Set(input.cairnKeys);
   const jira = new Set(input.jiraKeys);
@@ -53,6 +58,8 @@ export function compareKeys(input: {
     cairnCount: cairn.size,
     jiraCount: jira.size,
     agree,
+    value: input.value ?? null,
+    unit: input.unit ?? null,
     onlyCairn: onlyCairn.slice(0, SAMPLE_CAP),
     onlyJira: onlyJira.slice(0, SAMPLE_CAP),
     comparedByCountOnly: input.truncated,
@@ -71,7 +78,7 @@ export function explainRow(r: ProofRow): string {
   if (r.agree) {
     return r.comparedByCountOnly
       ? `All ${r.cairnCount} issues Cairn lists are in Jira's results (${r.jiraCount} in total).`
-      : `Jira's own search returns the same ${r.jiraCount} item${r.jiraCount === 1 ? '' : 's'}.`;
+      : `Jira's own search returns the same ${r.jiraCount} issue${r.jiraCount === 1 ? '' : 's'} Cairn counted.`;
   }
   const parts: string[] = [];
   if (r.onlyCairn.length > 0) parts.push(`Cairn counted ${r.onlyCairn.join(', ')} but Jira's search did not return them`);
