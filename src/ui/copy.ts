@@ -101,6 +101,18 @@ export function formatValue(v: number | null | undefined): string {
   return Number.isInteger(v) ? v.toLocaleString('en-US') : v.toLocaleString('en-US', { maximumFractionDigits: 2 });
 }
 
+/** "1 volunteers" reads wrong: the library's units are plural words, so give the singular for exactly one. */
+const IRREGULAR_SINGULAR: Record<string, string> = { children: 'child', people: 'person' };
+export function unitFor(value: number | null | undefined, unit: string | null | undefined): string {
+  if (!unit) return '';
+  if (value !== 1) return unit;
+  const words = unit.split(' ');
+  const last = words[words.length - 1] as string;
+  const lower = last.toLowerCase();
+  const single = IRREGULAR_SINGULAR[lower] ?? (lower.endsWith('s') && !lower.endsWith('ss') ? last.slice(0, -1) : last);
+  return [...words.slice(0, -1), single].join(' ');
+}
+
 // ---------------------------------------------------------------------------
 // Grant card
 // ---------------------------------------------------------------------------

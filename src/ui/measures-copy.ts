@@ -5,7 +5,7 @@
 import type { MetricSource } from '../core/contracts';
 import { describeMeasureSource, type EpicScan, type FormHow, type FormStatus, type MeasureForm, type Suggestion } from '../core/measures';
 import { UNIVERSAL_METRIC_IDS } from '../core/profiles';
-import { countOf, formatValue, reasonText } from './copy';
+import { countOf, formatValue, reasonText, unitFor } from './copy';
 
 // ---------------------------------------------------------------------------
 // Resolver response shapes (mirror src/service.ts)
@@ -57,7 +57,7 @@ export interface SavedView extends PreviewView {
 
 /** "214 children", or just "214" when the measure has no unit. */
 export function valueWithUnit(value: number, unit: string | null): string {
-  return unit ? `${formatValue(value)} ${unit}` : formatValue(value);
+  return unit ? `${formatValue(value)} ${unitFor(value, unit)}` : formatValue(value);
 }
 
 /** What the live preview says under the form. */

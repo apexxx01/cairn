@@ -39,6 +39,7 @@ import {
   groupGaps,
   neededFor,
   preferredSpaceId,
+  unitFor,
   periodOptions,
   periodSpecFor,
   progressValue,
@@ -650,7 +651,7 @@ const ProofResult = ({ proof }: { proof: ProofView }) => {
         <Stack key={r.metricId} space="space.025">
           <Text weight="bold">
             {r.label}
-            {r.value !== null ? `: ${r.value}${r.unit ? ` ${r.unit}` : ''}` : ''}
+            {r.value !== null ? `: ${r.value}${r.unit ? ` ${unitFor(r.value, r.unit)}` : ''}` : ''}
           </Text>
           <Text size="small" color="color.text.subtle">
             {r.agree

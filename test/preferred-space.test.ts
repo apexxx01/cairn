@@ -19,3 +19,16 @@ describe('preferredSpaceId', () => {
     expect(preferredSpaceId([], ['x'])).toBeNull();
   });
 });
+
+import { unitFor } from '../src/ui/copy';
+describe('unitFor', () => {
+  it('uses the singular for exactly one, the plural otherwise', () => {
+    expect(unitFor(1, 'volunteers')).toBe('volunteer');
+    expect(unitFor(1, 'children')).toBe('child');
+    expect(unitFor(1, 'book drops')).toBe('book drop');
+    expect(unitFor(1, '%')).toBe('%');
+    expect(unitFor(2, 'volunteers')).toBe('volunteers');
+    expect(unitFor(0, 'children')).toBe('children');
+    expect(unitFor(1, null)).toBe('');
+  });
+});
