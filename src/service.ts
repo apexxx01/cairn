@@ -30,7 +30,8 @@ import {
 import { localDate, resolvePeriod } from './core/period';
 import { compareKeys, summarize, type ProofRow, type ProofSummary } from './core/proof';
 import { METRIC_LIBRARY, PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
-import { toAdf } from './core/render/adf';
+import { extractNarratives } from './core/narrative';
+import { toAdf, type AdfNode } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
 import { toJobView, isActive as isJobActive, type JobView } from './core/sampleJob';
@@ -631,7 +632,17 @@ export async function buildReport(epicKey: string, funderId: string, spaceId?: s
   const target = spaceId || link?.spaceId || settings.defaultSpaceId || (await siblingSpaceId(key, grant, funderId));
   if (!target) throw new CairnError('no_space', 400, 'No space chosen', 'Pick the Confluence space for the report.');
 
-  const adf = toAdf(model, { siteBaseUrl: prep.site });
+  // A Refresh must not wipe what a person typed under the narrative headings: read it back from the live page.
+  let keep: Record<string, AdfNode[]> = {};
+  if (link?.pageId) {
+    try {
+      const live = await getPageAdf(link.pageId);
+      keep = extractNarratives(live.adf, model.sections.flatMap((s) => s.narratives.map((n) => ({ id: n.item.id, heading: n.item.heading }))));
+    } catch {
+      // The old page is gone or unreadable: nothing to carry over.
+    }
+  }
+  const adf = toAdf(model, { siteBaseUrl: prep.site, keep });
   const page = await upsertPage({ spaceId: target, title: model.title, adf, pageId: link?.pageId ?? null });
 
   await Promise.all([

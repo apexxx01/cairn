@@ -109,7 +109,7 @@ const MISSING_REASON: Record<string, string> = {
 // Renderer
 // ---------------------------------------------------------------------------
 
-export function toAdf(model: ReportModel, opts: { siteBaseUrl: string }): AdfDoc {
+export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Record<string, AdfNode[]> }): AdfDoc {
   const site = trimSlash(opts.siteBaseUrl);
   const browse = (key: string) => `${site}/browse/${encodeURIComponent(key)}`;
   let statusSeq = 0;
@@ -220,7 +220,10 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string }): AdfDoc
         attrs: { level: 3 },
         content: [text(n.item.heading.trim() || 'Narrative')],
       });
-      if (n.text === null) {
+      const kept = opts.keep?.[n.item.id];
+      if (kept && kept.length > 0) {
+        content.push(...kept);
+      } else if (n.text === null) {
         content.push(
           para(
             text(`Write your answer here. The funder asks: ${n.item.prompt.trim()}`, [

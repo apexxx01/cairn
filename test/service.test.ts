@@ -316,6 +316,19 @@ describe('buildReport', () => {
     expect(db.kv.get(`link:${EPIC}:community_foundation`)).toMatchObject({ pageId: first.pageId, spaceId: '9', fingerprint: first.model.fingerprint });
   });
 
+  it("a Refresh keeps the answer a person typed under a narrative heading", async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const first = await service.buildReport(EPIC, 'community_foundation', '9');
+    const doc = JSON.parse(JSON.stringify(db.pages.get(first.pageId)!.adf));
+    const i = doc.content.findIndex((n: any) => n.type === 'heading' && JSON.stringify(n).includes('Story of change'));
+    expect(i).toBeGreaterThan(-1);
+    doc.content.splice(i + 1, 1, { type: 'paragraph', content: [{ type: 'text', text: 'Written by hand before the refresh.' }] });
+    db.pages.get(first.pageId)!.adf = doc;
+
+    await service.buildReport(EPIC, 'community_foundation');
+    expect(JSON.stringify(db.pages.get(first.pageId)!.adf)).toContain('Written by hand before the refresh.');
+  });
+
   it('asks for a space when none was ever chosen', async () => {
     await service.setupGrant(EPIC, SETUP);
     await expect(service.buildReport(EPIC, 'generic')).rejects.toMatchObject({ code: 'no_space' });
