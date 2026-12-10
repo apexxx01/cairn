@@ -4,6 +4,7 @@
  */
 import type { MetricSource } from '../core/contracts';
 import { describeMeasureSource, type EpicScan, type FormHow, type FormStatus, type MeasureForm, type Suggestion } from '../core/measures';
+import { UNIVERSAL_METRIC_IDS } from '../core/profiles';
 import { countOf, formatValue, reasonText } from './copy';
 
 // ---------------------------------------------------------------------------
@@ -110,9 +111,13 @@ export const NUDGE_TEXT = 'Cairn did not find the labels it expects on this boar
 // First-run nudge
 // ---------------------------------------------------------------------------
 
-/** More than half of the required measures are missing. */
-export function needsMeasureNudge(rows: Array<Pick<MeasureRowView, 'required' | 'status'>>): boolean {
-  const required = rows.filter((r) => r.required);
+/**
+ * More than half of the funder-specific required measures are missing. The four universal measures (work completed,
+ * added, still open, people involved) need no conventions, so they would hide the problem on a board that uses none
+ * of Cairn's labels.
+ */
+export function needsMeasureNudge(rows: Array<Pick<MeasureRowView, 'required' | 'status'> & { id?: string }>): boolean {
+  const required = rows.filter((r) => r.required && !(r.id && UNIVERSAL_METRIC_IDS.includes(r.id)));
   if (required.length === 0) return false;
   const missing = required.filter((r) => r.status === 'missing').length;
   return missing * 2 > required.length;
@@ -123,13 +128,8 @@ export function needsMeasureNudge(rows: Array<Pick<MeasureRowView, 'required' | 
  * (Required items are counted per funder here, which is close enough to decide whether to look.)
  */
 export function likelyNeedsNudge(readiness: Record<string, { requiredTotal: number; missing: unknown[] }>): boolean {
-  let total = 0;
-  let missing = 0;
-  for (const r of Object.values(readiness)) {
-    total += r.requiredTotal;
-    missing += r.missing.length;
-  }
-  return total > 0 && missing * 2 > total;
+  // Any gap is worth a look: needsMeasureNudge makes the precise call once the measures are loaded.
+  return Object.values(readiness).some((r) => r.requiredTotal > 0 && r.missing.length > 0);
 }
 
 export interface NudgeChip {

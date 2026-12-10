@@ -137,12 +137,24 @@ describe('first-run nudge', () => {
     expect(needsMeasureNudge([r('ok'), r('ok')])).toBe(false);
   });
 
-  it('decides from the panel readiness whether to load the measures at all', () => {
+  it('loads the measures whenever a required measure is missing', () => {
     expect(likelyNeedsNudge({})).toBe(false);
-    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [{}] } })).toBe(false);
-    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [{}, {}] } })).toBe(false);
-    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [{}, {}, {}] } })).toBe(true);
-    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [{}, {}] }, b: { requiredTotal: 2, missing: [{}, {}] } })).toBe(true);
+    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [] } })).toBe(false);
+    expect(likelyNeedsNudge({ a: { requiredTotal: 4, missing: [{}] } })).toBe(true);
+    expect(likelyNeedsNudge({ a: { requiredTotal: 0, missing: [] }, b: { requiredTotal: 2, missing: [{}] } })).toBe(true);
+  });
+
+  it('ignores the four universal measures, which always have data, when deciding to nudge', () => {
+    const rows = [
+      { id: 'children_enrolled', required: true, status: 'missing' as const },
+      { id: 'sessions_delivered', required: true, status: 'missing' as const },
+      { id: 'work_completed', required: true, status: 'ok' as const },
+      { id: 'work_added', required: true, status: 'ok' as const },
+      { id: 'work_open', required: true, status: 'ok' as const },
+      { id: 'contributors', required: true, status: 'ok' as const },
+    ];
+    expect(needsMeasureNudge(rows)).toBe(true);
+    expect(needsMeasureNudge(rows.map((r) => (r.id === 'sessions_delivered' ? { ...r, status: 'ok' as const } : r)))).toBe(false);
   });
 
   it('offers the best suggestion for each missing required measure, at most three', () => {

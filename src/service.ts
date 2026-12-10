@@ -48,6 +48,7 @@ import {
   getEpic,
   getIssueBrief,
   listCreatableProjects,
+  listNumberFields,
   runJqlKeys,
   siteBaseUrl,
   transitionToCategory,
@@ -253,9 +254,38 @@ function resolveGrantPeriod(spec: PeriodSpec, today: string): Period {
   }
 }
 
-async function prepare(epicKey: string, grant: GrantConfig): Promise<Prep> {
+/** Number fields other than Participants that a saved measure sums. */
+function extraFieldNames(grant: GrantConfig): string[] {
+  const names = new Set<string>();
+  for (const m of Object.values(grant.metrics)) {
+    if (m.source.kind === 'field' && m.source.field !== PARTICIPANTS_FIELD) names.add(m.source.field);
+  }
+  return [...names];
+}
+
+/**
+ * `allNumberFields` is for the Measures editor: fetch every number field on the site with the epic's issues, so the
+ * scan can list them and a preview can use any of them. Otherwise only fields a saved measure sums are fetched.
+ */
+async function prepare(epicKey: string, grant: GrantConfig, opts: { allNumberFields?: boolean } = {}): Promise<Prep> {
   const [clock, fieldId] = await Promise.all([siteClock(), participantsFieldId()]);
-  const issues = await fetchEpicTree(epicKey, fieldId ? [fieldId] : [], fieldId ? { [fieldId]: PARTICIPANTS_FIELD } : {});
+  const aliases: Record<string, string> = fieldId ? { [fieldId]: PARTICIPANTS_FIELD } : {};
+  const ids: string[] = fieldId ? [fieldId] : [];
+  const wanted = extraFieldNames(grant);
+  if (opts.allNumberFields || wanted.length > 0) {
+    try {
+      for (const f of await listNumberFields()) {
+        if (f.name === PARTICIPANTS_FIELD || ids.includes(f.id)) continue;
+        if (opts.allNumberFields || wanted.some((w) => w.toLowerCase() === f.name.toLowerCase())) {
+          ids.push(f.id);
+          aliases[f.id] = f.name;
+        }
+      }
+    } catch {
+      // Jira couldn't list fields just now: those measures read as "no data" rather than failing the whole card.
+    }
+  }
+  const issues = await fetchEpicTree(epicKey, ids, aliases);
   const period = resolveGrantPeriod(grant.period, clock.today);
   const ctx: EvalContext = { epicKey, issues, period, siteBaseUrl: clock.site, parentJql: 'parent', timezone: clock.timezone };
   return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx, participantsFieldId: fieldId };
@@ -969,7 +999,7 @@ function checkedSource(source: unknown, scan: EpicScan): MetricSource {
 export async function getMeasures(epicKey: string) {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  const prep = await prepare(key, grant);
+  const prep = await prepare(key, grant, { allNumberFields: true });
   const scan = boardScan(prep);
   const ids = grantMeasureIds(grant);
   const defs: Record<string, MetricDef> = {};
@@ -1014,7 +1044,7 @@ export async function previewMeasure(epicKey: string, metricId: string, source: 
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
   const base = requireMeasure(grant, metricId);
-  const prep = await prepare(key, grant);
+  const prep = await prepare(key, grant, { allNumberFields: true });
   const clean = checkedSource(source, boardScan(prep));
   return previewOf({ ...base, source: clean }, metricId, prep);
 }
@@ -1041,7 +1071,7 @@ export async function setMeasure(epicKey: string, metricId: string, source: unkn
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
   const base = requireMeasure(grant, metricId);
-  const prep = await prepare(key, grant);
+  const prep = await prepare(key, grant, { allNumberFields: true });
   const clean = checkedSource(source, boardScan(prep));
   const lib = METRIC_LIBRARY[metricId];
   // Back to the library rule: store the library's own definition so it stops counting as custom.

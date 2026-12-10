@@ -234,6 +234,29 @@ export async function findFieldId(name: string): Promise<string | null> {
   return (sorted.find((f) => f.schema?.type === 'number') ?? sorted[0])!.id;
 }
 
+/**
+ * The site's number custom fields (id and name), oldest first. Used by Measures so any number field on the board can
+ * be summed, not just "Participants". Uses the field search endpoint for the same reason findFieldId does.
+ */
+export async function listNumberFields(): Promise<Array<{ id: string; name: string }>> {
+  const found: Array<{ id: string; name: string; customId: number }> = [];
+  for (let startAt = 0; startAt < 500; startAt += 50) {
+    const r = await jira<{ values?: Array<{ id: string; name: string; schema?: { type?: string; customId?: number } }>; isLast?: boolean }>(
+      route`/rest/api/3/field/search?type=custom&startAt=${String(startAt)}&maxResults=50`,
+    );
+    const values = r?.values ?? [];
+    for (const f of values) {
+      if (f.schema?.type === 'number' && f.name?.trim()) {
+        found.push({ id: f.id, name: f.name.trim(), customId: f.schema?.customId ?? Number.MAX_SAFE_INTEGER });
+      }
+    }
+    if (r?.isLast !== false || values.length === 0) break;
+  }
+  found.sort((a, b) => a.customId - b.customId);
+  const seen = new Set<string>();
+  return found.filter((f) => (seen.has(f.name.toLowerCase()) ? false : (seen.add(f.name.toLowerCase()), true))).map(({ id, name }) => ({ id, name }));
+}
+
 const FLOAT_TYPE = 'com.atlassian.jira.plugin.system.customfieldtypes:float';
 const NUMBER_SEARCHER = 'com.atlassian.jira.plugin.system.customfieldtypes:exactnumber';
 

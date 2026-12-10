@@ -21,6 +21,7 @@ const db = {
 const m = vi.hoisted(() => ({
   fetchEpicTree: vi.fn(),
   findFieldId: vi.fn(),
+  listNumberFields: vi.fn(),
   getEpic: vi.fn(),
   upsertPage: vi.fn(),
   getPageAdf: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('../src/adapters/jira', () => ({
   currentUser: async () => ({ accountId: 'acct-me', displayName: 'Tendai', timeZone: 'Asia/Kolkata' }),
   userDisplayName: async () => null,
   findFieldId: m.findFieldId,
+  listNumberFields: m.listNumberFields,
   fetchEpicTree: m.fetchEpicTree,
   getEpic: m.getEpic,
   createTask: vi.fn(),
@@ -138,6 +140,7 @@ beforeEach(() => {
   for (const fn of Object.values(m)) fn.mockReset();
   m.fetchEpicTree.mockImplementation(async () => db.issues);
   m.findFieldId.mockResolvedValue('customfield_10042');
+  m.listNumberFields.mockResolvedValue([]);
   m.getEpic.mockImplementation(async (key: string) => ({ key, summary: 'Reading Buddies', projectKey: 'READ', labels: [], issueType: 'Epic' }));
   m.listSpaces.mockResolvedValue([{ id: '9', key: 'LIT', name: 'Literacy', type: 'global' }]);
   m.upsertPage.mockImplementation(async (i: { pageId?: string | null; title: string; adf: unknown }) => {
@@ -274,6 +277,36 @@ describe('previewMeasure', () => {
   it('needs a set-up grant', async () => {
     db.kv.clear();
     await expect(service.previewMeasure(EPIC, 'sessions_delivered', BOOKS_FOR_SESSIONS)).rejects.toMatchObject({ code: 'no_grant' });
+  });
+});
+
+describe('number fields other than Participants', () => {
+  beforeEach(async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.listNumberFields.mockResolvedValue([{ id: 'customfield_20001', name: 'Pupils' }]);
+  });
+
+  it('the editor fetches every number field so the scan can list it', async () => {
+    await service.getMeasures(EPIC);
+    const [, ids, aliases] = m.fetchEpicTree.mock.calls.at(-1)!;
+    expect(ids).toContain('customfield_20001');
+    expect(aliases).toMatchObject({ customfield_20001: 'Pupils' });
+  });
+
+  it('a saved measure that sums Pupils keeps fetching it on every later read', async () => {
+    db.issues = db.issues.map((i, n) => (i.labels.includes('enrolment') ? { ...i, fields: { ...i.fields, Pupils: n + 1 } } : i));
+    await service.setMeasure(EPIC, 'children_enrolled', { kind: 'field', field: 'Pupils', agg: 'sum', filter: { labelsAny: ['enrolment'] }, windowOn: 'created' });
+    m.fetchEpicTree.mockClear();
+    await service.computeLedger(EPIC, 'community_foundation');
+    const [, ids, aliases] = m.fetchEpicTree.mock.calls.at(-1)!;
+    expect(ids).toContain('customfield_20001');
+    expect(aliases).toMatchObject({ customfield_20001: 'Pupils' });
+  });
+
+  it('a measure that sums no extra field does not ask Jira for the field list', async () => {
+    m.listNumberFields.mockClear();
+    await service.computeLedger(EPIC, 'community_foundation');
+    expect(m.listNumberFields).not.toHaveBeenCalled();
   });
 });
 
