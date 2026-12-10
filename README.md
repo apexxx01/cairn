@@ -6,6 +6,10 @@ Cairn is a Forge app for Jira and Confluence. A nonprofit's programme team alrea
 
 > Built for Atlassian Codegeist 2026 · Category: Apps for Specialized Industries (nonprofit)
 
+## Meet Tendai
+
+Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Seven funders each want a different report, so report season means retyping the same numbers seven ways, and that time comes out of tutoring.
+
 ## The problem
 
 A small charity running a literacy programme might report to seven funders, each wanting a different format. The programme manager, often the only grant writer, retypes the same numbers into every report, and a typo on page 9 quietly disagrees with page 2. Funders and auditors can't check any figure without asking.
@@ -15,7 +19,7 @@ A small charity running a literacy programme might report to seven funders, each
 - **Builds the report from the work.** Open the programme epic, pick a funder, click Build. Cairn creates the report as a Confluence page in that funder's format.
 - **Traces every number.** Each figure links to the Jira search that reproduces it, so anyone can check it in one click.
 - **Shows gaps instead of guessing.** When a funder asks for something the team doesn't track yet, the line is red ("Missing: reading-level gains"). One click turns it into a Jira task for the person who can fill it, and the line turns green once they do.
-- **Report CI.** Reports get edited by hand. Cairn's check on the Confluence page compares every number on the page with Jira and flags the one that drifted: "Children enrolled says 250, Jira says 214."
+- **Report CI, a spell-check for numbers.** Reports get edited by hand. Cairn's check on the Confluence page compares every number on the page with Jira and flags the one that drifted: "Children enrolled says 250, Jira says 214."
 - **Handles messy boards honestly.** Work that no measure counts is listed under "Work not counted", never silently included.
 - **Rovo agent.** Ask Cairn in Rovo to build a report or to explain what's missing for a funder. Numbers always come from Cairn's engine, never from the model.
 
