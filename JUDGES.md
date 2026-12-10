@@ -17,7 +17,7 @@ Cairn builds each funder's report from the Jira work behind it and proves every 
 
 | Criterion | Where to look |
 |---|---|
-| Technological implementation | `src/core/` (metric engine, report model, Report CI) is pure TypeScript with 440+ tests, property tests and an official-schema check on the Confluence document: `npm test`. Run proof (`src/core/proof.ts`) uses Jira's own search as the oracle. Forge surfaces: issue sidebar panel, Confluence byline, global page, Rovo agent with two actions, queue-based sample loader. |
+| Technological implementation | `src/core/` (metric engine, report model, Report CI) is pure TypeScript with 500+ tests, property tests and an official-schema check on the Confluence document: `npm test`. Run proof (`src/core/proof.ts`) uses Jira's own search as the oracle. Forge surfaces: issue sidebar panel, Confluence byline, global page, Rovo agent with three actions, queue-based sample loader. |
 | Design | One Grant card in the epic sidebar, a designed state for every failure (see `receipts.json` and the screenshots under `council/`), plain-language copy, and a report page a funder can read. |
 | Potential impact | A grant writer at a small charity retypes the same numbers into several funders' formats. Cairn removes the retyping, shows what is missing before the funder does, and makes every figure checkable. |
 | Innovation | Report CI (a check on the Confluence page itself) and Run proof (Jira's own search re-runs every number). The model never produces a number: the engine does, and the numbers are checked. |
