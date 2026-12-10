@@ -1,5 +1,5 @@
 /**
- * Forge resolver: the only thing the issue panel and the Report CI byline talk to.
+ * Forge resolver: the only thing the epic sidebar card and the Report CI byline talk to.
  * Every reply is { ok: true, ...data } or { ok: false, error: { code, message, hint } }.
  * The epic comes from the issue-panel context when present, the page from the byline context.
  */
