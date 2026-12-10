@@ -61,6 +61,21 @@ describe('narratives survive a rebuild', () => {
     expect(narrativeText(kept[first.id] as AdfNode[])).toBe('Only this.');
   });
 
+  it('typing on the empty line under the prompt box keeps the answer without the prompt, and the rebuilt page does not repeat it', () => {
+    const first = list[0] as { id: string; heading: string };
+    const live = toAdf(m, { siteBaseUrl: SITE }) as unknown as { content: AdfNode[] };
+    const h = live.content.findIndex((n) => n.type === 'heading' && (n.content ?? []).map((c) => c.text ?? '').join('') === first.heading);
+    expect(live.content[h + 1]?.type).toBe('panel'); // the prompt
+    expect(live.content[h + 2]).toEqual({ type: 'paragraph', content: [] }); // the empty line to type on
+    live.content[h + 2] = para('Typed on the empty line.');
+    const kept = extractNarratives(live, list);
+    expect(narrativeText(kept[first.id] as AdfNode[])).toBe('Typed on the empty line.');
+    const rebuilt = JSON.stringify(toAdf(m, { siteBaseUrl: SITE, keep: kept }));
+    expect(rebuilt).toContain('Typed on the empty line.');
+    expect(rebuilt.split('Typed on the empty line.').length).toBe(2);
+    expect(JSON.stringify(kept[first.id])).not.toContain('Write your answer here');
+  });
+
   it('an emptied answer goes back to the prompt', () => {
     expect(isPlaceholderOnly([para('   ')])).toBe(true);
     expect(isPlaceholderOnly([para('Write your answer here. The funder asks: x')])).toBe(true);

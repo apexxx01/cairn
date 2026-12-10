@@ -224,14 +224,14 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
       if (kept && kept.length > 0) {
         content.push(...kept);
       } else if (n.text === null) {
-        content.push(
-          para(
-            text(`Write your answer here. The funder asks: ${n.item.prompt.trim()}`, [
-              { type: 'em' },
-              { type: 'textColor', attrs: { color: '#6B778C' } },
-            ]),
-          ),
-        );
+        // A note box for the prompt and an empty line under it, so what a person types is plain text
+        // instead of inheriting the prompt's grey italics.
+        content.push({
+          type: 'panel',
+          attrs: { panelType: 'note' },
+          content: [para(text(`Write your answer here. The funder asks: ${n.item.prompt.trim()}`))],
+        });
+        content.push({ type: 'paragraph', content: [] });
       } else {
         const paras = n.text
           .split(/\n\s*\n/)

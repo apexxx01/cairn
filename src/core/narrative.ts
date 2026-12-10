@@ -22,6 +22,11 @@ function hasWords(n: AdfNode): boolean {
   return textOf(n).trim().length > 0 || (n.content ?? []).some((c) => c.type === 'mention' || c.type === 'inlineCard');
 }
 
+/** Cairn's own prompt block (a paragraph on older pages, a note panel on new ones). */
+export function isPromptBlock(n: AdfNode): boolean {
+  return textOf(n).trim().startsWith(PLACEHOLDER_PREFIX);
+}
+
 /** True when what is under a heading is still just Cairn's prompt (or nothing): there is no answer to keep. */
 export function isPlaceholderOnly(nodes: AdfNode[]): boolean {
   const real = nodes.filter(hasWords);
@@ -51,7 +56,8 @@ export function extractNarratives(pageAdf: unknown, items: Array<{ id: string; h
     if (!id) continue;
     const body: AdfNode[] = [];
     for (let j = i + 1; j < blocks.length && !BOUNDARY.has((blocks[j] as AdfNode).type); j++) body.push(blocks[j] as AdfNode);
-    if (!isPlaceholderOnly(body)) kept[id] = body;
+    // The prompt itself is not an answer: a rebuilt page brings its own fresh prompt only when nothing was written.
+    if (!isPlaceholderOnly(body)) kept[id] = body.filter((n) => !isPromptBlock(n));
   }
   return kept;
 }
