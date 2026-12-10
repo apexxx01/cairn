@@ -328,5 +328,15 @@
     "commit": "1d7fc1e (banner text spelling fixed in the next commit)",
     "reportCiLive": "Report CI on the banner page (Progress summary, page 5079041) says 'All 4 numbers match Jira' (10 Dec 2026, as the test account). The typed-over-number failure was not re-shot on this build: fb04eed evidence covers it and the banner does not touch the table (unit test shows CI still passes with the banner).",
     "redLineBeat": "RBC6-1 is fully green now; the red-line beat evidence stays the fb04eed capture. Do not reload the sample before the video."
+  },
+  "testSuite": {
+    "measuredOn": "2026-12-11",
+    "commit": "e455cd7 (plus this receipt)",
+    "command": "npx vitest run",
+    "files": 29,
+    "tests": 637,
+    "tsc": "clean",
+    "forgeLint": "no issues",
+    "note": "Includes 119 break-it tests (test/fuzz-*.test.ts). Counts include fixtures re-run by importing render tests, so quote them as \"600+\", not as an exact figure."
   }
 }
