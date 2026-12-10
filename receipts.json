@@ -326,6 +326,8 @@
   "sampleBanner": {
     "what": "Reports built from an epic labeled cairn-sample carry a warning panel 'Sample data. This report was built from made-up work in Cairn's sample program. Do not present it as real.'",
     "verified": "Live on the demo site 10 Dec 2026: refreshed the Progress summary report as the non-admin test account; banner shown on the Confluence page. Unit test in test/e2e-core.test.ts (schema-valid, Report CI still passes).",
-    "commit": "1d7fc1e (banner text spelling fixed in the next commit)"
+    "commit": "1d7fc1e (banner text spelling fixed in the next commit)",
+    "reportCiLive": "Report CI on the banner page (Progress summary, page 5079041) says 'All 4 numbers match Jira' (10 Dec 2026, as the test account). The typed-over-number failure was not re-shot on this build: fb04eed evidence covers it and the banner does not touch the table (unit test shows CI still passes with the banner).",
+    "redLineBeat": "RBC6-1 is fully green now; the red-line beat evidence stays the fb04eed capture. Do not reload the sample before the video."
   }
 }
