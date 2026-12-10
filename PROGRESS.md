@@ -22,7 +22,7 @@ Session start: 10 Dec 2026. Tag `baseline-before-qol` = 9925f0d (created at the 
 | 7 | Video | Shot list + pre-flight only (docs/VIDEO_PREFLIGHT.md). Script needs Opus. |
 | 8 | Second-site kit | DONE (docs/SECOND_SITE_CHECKLIST.md). |
 | 9 | Fresh-judge pass | DONE: 61/100 (before: 62; within noise). See below. |
-| 10 | Extras | pending |
+| 10 | Extras | DONE: CONTRIBUTING.md, CI audit step (critical level), test-suite receipt in receipts.json. |
 
 ## Test / tsc status
 Start: 518 tests. Now: 637 passing, tsc clean, forge lint no issues. Dev redeployed and live-checked 11 Dec (council/G2-wip/LIVE_CHECK.md). Production is still prod-1 and is BEHIND main.
@@ -34,3 +34,14 @@ Round 3 ranked fixes: install link + 2-min video +8 to +10; one real nonprofit q
 ## Blocked / decisions for Apex
 - Opus session needed for Task 6 text and Task 7 script.
 - Production is behind main.
+
+## Decisions that need Apex
+1. Opus session (`/model opus`, `/effort xhigh`): Devpost text, 150-word story, tagline options, listing summary, video narration.
+2. Judge app: one separate registered app for link sharing, done in a copy outside cairn/. Yes or no.
+3. Production is at prod-1 and BEHIND main (many fixes since). Redeploy needs your go; not done by this session.
+4. Seed CLI (task 4): NOT built. The in-app sample loader is the judge path and already labels everything as sample data; a CLI would need an API token and duplicates it. Say if you still want a dry-run-by-default CLI.
+5. Hand-entered values and the second-site run are still unproven live.
+6. Push: nothing has been pushed this session. Say yes to push main.
+
+## Do this first (second clean site, then video)
+Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.md (decide on RBC6-65 and RBC6-58, recapture screenshots at 1440p).
