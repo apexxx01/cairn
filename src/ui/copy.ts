@@ -450,3 +450,31 @@ export const HOME_INTRO = [
   'Cairn turns the work your team already tracks in Jira into funder reports in Confluence.',
   'Every number links back to the Jira items behind it, and Cairn tells you what is missing before the funder does.',
 ];
+
+const TEMPLATE_LIKE = /\b(onboarding|template|sandbox|playground|getting started)\b/i;
+
+/**
+ * Which space Cairn should offer first when nothing was remembered: the space whose name or key shares a word with
+ * the programme or project (best overlap wins), otherwise the first space that does not look like a template space.
+ */
+export function preferredSpaceId(
+  spaces: Array<{ id: string; key: string; name: string }>,
+  hints: string[],
+): string | null {
+  if (spaces.length === 0) return null;
+  const words = new Set(
+    hints
+      .join(' ')
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length >= 4),
+  );
+  let best: { id: string; score: number } | null = null;
+  for (const s of spaces) {
+    const tokens = `${s.name} ${s.key}`.toLowerCase().split(/[^a-z0-9]+/);
+    const score = tokens.filter((t) => words.has(t)).length;
+    if (score > 0 && (!best || score > best.score)) best = { id: s.id, score };
+  }
+  if (best) return best.id;
+  return (spaces.find((s) => !TEMPLATE_LIKE.test(s.name)) ?? spaces[0])!.id;
+}

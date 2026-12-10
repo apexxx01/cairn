@@ -222,7 +222,12 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string }): AdfDoc
       });
       if (n.text === null) {
         content.push(
-          para(text('Not drafted yet', [{ type: 'em' }, { type: 'textColor', attrs: { color: '#6B778C' } }])),
+          para(
+            text(`Write your answer here. The funder asks: ${n.item.prompt.trim()}`, [
+              { type: 'em' },
+              { type: 'textColor', attrs: { color: '#6B778C' } },
+            ]),
+          ),
         );
       } else {
         const paras = n.text

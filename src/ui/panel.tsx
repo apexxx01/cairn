@@ -23,6 +23,7 @@ import ForgeReconciler, {
   Text,
   Textfield,
   User,
+  UserPicker,
   useProductContext,
   useIssueProperty,
   xcss,
@@ -37,6 +38,7 @@ import {
   gapsHeading,
   groupGaps,
   neededFor,
+  preferredSpaceId,
   periodOptions,
   periodSpecFor,
   progressValue,
@@ -238,6 +240,8 @@ const App = () => {
   const [lastSpace, setLastSpace] = useIssueProperty<string>('cairn.lastSpaceId', '');
   const [building, setBuilding] = useState<string | null>(null);
   const [asking, setAsking] = useState<string | null>(null);
+  // Who the user picked to log each missing measure (accountId), before the task exists.
+  const [pickedOwner, setPickedOwner] = useState<Record<string, string>>({});
   const [filling, setFilling] = useState(false);
   const [made, setMade] = useState<Record<string, { key: string; url: string }>>({});
   const [notice, setNotice] = useState<{ text: string; href?: string; linkText?: string } | null>(null);
@@ -281,7 +285,11 @@ const App = () => {
     const remembered = [lastSpace, phase.kind === 'ready' ? phase.state.lastSpaceId : null].find(
       (id) => id && spaces.some((s) => s.id === id),
     );
-    setSpaceId((remembered as string | undefined) ?? (spaces[0] as SpaceOption).id);
+    setSpaceId(
+      (remembered as string | undefined) ??
+        preferredSpaceId(spaces, [summary, projectKey ?? '']) ??
+        (spaces[0] as SpaceOption).id,
+    );
   }, [spaces.length, lastSpace]);
 
   // ---- actions -----------------------------------------------------------
@@ -312,7 +320,12 @@ const App = () => {
   const askToLog = async (funderId: string, metricId: string) => {
     setAsking(metricId);
     setActionError(null);
-    const res = await call<{ key: string; url: string }>('createGapTask', { epicKey, funderId, metricId });
+    const res = await call<{ key: string; url: string }>('createGapTask', {
+      epicKey,
+      funderId,
+      metricId,
+      assigneeAccountId: pickedOwner[metricId],
+    });
     setAsking(null);
     if (!res.ok) return setActionError({ error: res.error, retry: () => void askToLog(funderId, metricId) });
     setMade((m) => ({ ...m, [metricId]: { key: res.key, url: res.url } }));
@@ -531,16 +544,34 @@ const App = () => {
                       </Link>
                     </Inline>
                   ) : (
-                    <Inline space="space.100" alignBlock="center" shouldWrap>
-                      {g.ownerAccountId ? <User accountId={g.ownerAccountId} /> : null}
-                      <Button
-                        isDisabled={asking === g.metricId}
-                        onClick={() => void askToLog(g.funderIds[0] as string, g.metricId)}
-                      >
-                        {askLabel(g.ownerName, !!g.ownerAccountId)}
-                      </Button>
-                      {asking === g.metricId ? <Spinner size="small" label="Creating the task" /> : null}
-                    </Inline>
+                    <Stack space="space.100">
+                      {g.ownerAccountId ? null : (
+                        <UserPicker
+                          label="Who usually logs this?"
+                          name={`owner-${g.metricId}`}
+                          placeholder="Pick a teammate (optional)"
+                          onChange={(u: unknown) => {
+                            const id = typeof u === 'string' ? u : ((u as { id?: string } | null)?.id ?? '');
+                            setPickedOwner((o) => {
+                              const next = { ...o };
+                              if (id) next[g.metricId] = id;
+                              else delete next[g.metricId];
+                              return next;
+                            });
+                          }}
+                        />
+                      )}
+                      <Inline space="space.100" alignBlock="center" shouldWrap>
+                        {g.ownerAccountId ? <User accountId={g.ownerAccountId} /> : null}
+                        <Button
+                          isDisabled={asking === g.metricId}
+                          onClick={() => void askToLog(g.funderIds[0] as string, g.metricId)}
+                        >
+                          {askLabel(g.ownerName, !!g.ownerAccountId || !!pickedOwner[g.metricId])}
+                        </Button>
+                        {asking === g.metricId ? <Spinner size="small" label="Creating the task" /> : null}
+                      </Inline>
+                    </Stack>
                   )}
                   {state.isSample ? (
                     <Inline space="space.100" alignBlock="center" shouldWrap>

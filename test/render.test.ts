@@ -160,7 +160,7 @@ describe('toAdf structure', () => {
     const s = JSON.stringify(doc);
     expect(s).toContain('First para.');
     expect(s).toContain('Second para.');
-    expect(s).toContain('Not drafted yet');
+    expect(s).toContain('Write your answer here. The funder asks:');
     expect(s).toContain(`${SITE}/browse/LIT-9`);
   });
   it('no expand when everything is classified', () => {
