@@ -27,5 +27,5 @@ Cairn builds each funder's report from the Jira work behind it and proves every 
 
 - Measures count the direct children of the epic; subtasks are listed under "Work not counted".
 - A count of zero is shown as missing data to confirm, never as a silent 0.
-- The "enter by hand" option for a measure is not finished yet.
+- Hand-entered values (for numbers Jira cannot count) are covered by unit tests but have not been clicked through on a live site yet. The report labels them "Entered by hand", never as a Jira count.
 - Sample data is for trying Cairn only. Reports built from it carry a "Sample data" banner.
