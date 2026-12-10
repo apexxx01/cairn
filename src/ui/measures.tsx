@@ -24,6 +24,7 @@ import {
   RadioGroup,
   SectionMessage,
   Select,
+  Textfield,
   Spinner,
   Stack,
   Text,
@@ -86,6 +87,10 @@ function ChangeMeasure(props: {
   const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const wasManual = props.initial.kind === 'manual';
+  const [typedValue, setTypedValue] = useState<string>(wasManual && row.value !== null ? String(row.value) : '');
+  const [typedNote, setTypedNote] = useState('');
+  const [typedLink, setTypedLink] = useState('');
 
   // Any edit makes the last preview stale, so clear it. (No timers: the person presses Preview.)
   const update = (patch: Partial<MeasureForm>) => {
@@ -107,7 +112,8 @@ function ChangeMeasure(props: {
   const save = async () => {
     setSaving(true);
     setError(null);
-    const res = await call<SavedView>('setMeasure', { epicKey: props.epicKey, metricId: row.id, source: formToSource(form) });
+    const manualInput = form.how === 'manual' && typedValue.trim() ? { value: typedValue, note: typedNote, evidenceUrl: typedLink } : undefined;
+    const res = await call<SavedView>('setMeasure', { epicKey: props.epicKey, metricId: row.id, source: formToSource(form), manual: manualInput });
     setSaving(false);
     if (!res.ok) return setError(res.error);
     const { ok: _ok, ...rest } = res;
@@ -174,7 +180,21 @@ function ChangeMeasure(props: {
             </Stack>
 
             {manual ? (
-              <Text color="color.text.subtle">{MANUAL_NOTE}</Text>
+              <Stack space="space.100">
+                <Text color="color.text.subtle">{MANUAL_NOTE}</Text>
+                <Stack space="space.050">
+                  <Label labelFor="cairn-manual-value">Value</Label>
+                  <Textfield id="cairn-manual-value" value={typedValue} placeholder="For example 120" onChange={(e) => setTypedValue(e.target.value)} />
+                </Stack>
+                <Stack space="space.050">
+                  <Label labelFor="cairn-manual-note">Where it comes from (optional)</Label>
+                  <Textfield id="cairn-manual-note" value={typedNote} placeholder="For example, the school sign-in sheets" onChange={(e) => setTypedNote(e.target.value)} />
+                </Stack>
+                <Stack space="space.050">
+                  <Label labelFor="cairn-manual-link">Link to the source (optional)</Label>
+                  <Textfield id="cairn-manual-link" value={typedLink} placeholder="https://" onChange={(e) => setTypedLink(e.target.value)} />
+                </Stack>
+              </Stack>
             ) : (
               <>
                 {form.how === 'field' ? (

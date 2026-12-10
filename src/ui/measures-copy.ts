@@ -217,5 +217,5 @@ export function fieldChoices(scan: EpicScan, selected: string): Array<{ label: s
   return out;
 }
 
-export const MANUAL_NOTE = 'Cairn shows this as missing until a value is entered for it.';
+export const MANUAL_NOTE = 'For numbers Jira cannot count, like a CRM export or a paper sign-in sheet. The report says it was entered by hand, by whom and when, so nobody mistakes it for a Jira count.';
 export const NO_NUMBER_FIELDS_NOTE = 'No number fields were found on the work in this epic.';

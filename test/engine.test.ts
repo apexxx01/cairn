@@ -370,7 +370,11 @@ describe('evaluate: manual', () => {
     const r = evaluate(d, 'm', ctx([]), m());
     expect(r).toMatchObject({ value: 42, status: 'ok', reason: null, unit: 'hours', ownerAccountId: 'acc-amara' });
     expect(r.evidence).toMatchObject({ jql: null, url: 'https://example.org/proof.pdf', issueKeys: [], truncated: false });
-    expect(r.evidence.note).toBe('Entered manually by acc-amara on 2026-12-09: from attendance sheet');
+    expect(r.evidence.note).toBe('Entered by hand by acc-amara on 2026-12-09, not counted from Jira: from attendance sheet');
+  });
+  it('names the person who typed it when their name is known', () => {
+    const r = evaluate(d, 'm', ctx([]), m({ enteredBy: 'Amara Okafor', note: null }));
+    expect(r.evidence.note).toBe('Entered by hand by Amara Okafor on 2026-12-09, not counted from Jira');
   });
   it('accepts a manual value of 0', () => {
     expect(evaluate(d, 'm', ctx([]), m({ value: 0 }))).toMatchObject({ value: 0, status: 'ok' });
@@ -378,7 +382,7 @@ describe('evaluate: manual', () => {
   it('null evidence url and note and owner are fine', () => {
     const r = evaluate(d, 'm', ctx([]), m({ evidenceUrl: null, note: null, ownerAccountId: null }));
     expect(r.evidence.url).toBeNull();
-    expect(r.evidence.note).toBe('Entered manually by unknown owner on 2026-12-09');
+    expect(r.evidence.note).toBe('Entered by hand by someone on 2026-12-09, not counted from Jira');
     expect(r.ownerAccountId).toBeNull();
   });
   it('date in the note is the site-local date', () => {

@@ -42,9 +42,11 @@ modules:
         - Build the Community Foundation report for this program
         - What's missing for the City Council report?
         - Which numbers are still missing across all my funders?
+        - Draft the story of change for the Community Foundation report
       actions:
         - build-report
         - whats-missing
+        - draft-story
 
   action:
     - key: build-report
@@ -84,6 +86,24 @@ modules:
           required: false
           description: Limit to one funder; omit for all funders on this epic
 
+    - key: draft-story
+      name: Draft story facts
+      function: act-narrative
+      actionVerb: GET
+      description: Get the verified figures and the funder's written questions for one
+        epic, so a story of change can be drafted from numbers Jira backs.
+      inputs:
+        epicKey:
+          title: Program epic key
+          type: string
+          required: true
+          description: The Jira epic that holds the program's work
+        funderId:
+          title: Funder profile id
+          type: string
+          required: false
+          description: Which funder's questions to answer; omit if only one is set up
+
   # The sample loader runs here, off the 25 s resolver clock. Everything it does is resumable.
   consumer:
     - key: sample-consumer
@@ -100,6 +120,8 @@ modules:
       handler: actions.build
     - key: act-missing
       handler: actions.missing
+    - key: act-narrative
+      handler: actions.narrative
 
 resources:
   - key: panel

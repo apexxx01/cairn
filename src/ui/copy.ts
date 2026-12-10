@@ -3,7 +3,8 @@
  * unit tested (test/ui-copy.test.ts). Tone: plain, warm, never says "template" (it is a
  * "funder profile").
  */
-import type { CiResult, CiRow, MissingReason, PeriodSpec } from '../core/contracts';
+import type { CiNarrative, CiResult, CiRow, MissingReason, PeriodSpec } from '../core/contracts';
+import { narrativeFlagSentence } from '../core/narrative';
 
 // ---------------------------------------------------------------------------
 // Resolver response shapes (mirror src/index.ts)
@@ -311,6 +312,30 @@ export function ciUnknownBody(unlinked: number): string {
 
 export function ciAbsentNote(n: number): string {
   return n === 1 ? '1 measure from Jira is no longer on this page.' : `${n} measures from Jira are no longer on this page.`;
+}
+
+/** Said once, under the written-answers section: only digits followed by a known unit are compared. */
+export const CI_WORDS_NOTE = "Numbers written as words aren't checked.";
+export const CI_WRITTEN_TITLE = 'Written answers';
+
+export function ciNarrativeOkLine(checked: number): string {
+  return checked === 1 ? '1 figure in the written answers matches Jira.' : `${checked} figures in the written answers match Jira.`;
+}
+
+/** One line per flag: the heading it is under and what Jira backs instead. */
+export function ciNarrativeFlagLines(n: Pick<CiNarrative, 'flags'> | undefined): string[] {
+  return (n?.flags ?? []).map(narrativeFlagSentence);
+}
+
+/** What to do about a failing page, depending on whether the table, the written answers, or both are off. */
+export function ciFailBody(tableIssues: boolean, writtenIssues: boolean): string {
+  if (tableIssues && writtenIssues) {
+    return 'Fix the figures below and in the written answers, or rebuild the report from the program epic. Each table figure links to the Jira work it should come from.';
+  }
+  if (writtenIssues) {
+    return 'A figure in the written answers does not match the work in Jira. Edit the text, or rebuild the report from the program epic.';
+  }
+  return 'Fix the figures below, or rebuild the report from the program epic. Each one links to the Jira work it should come from.';
 }
 
 export type CiView = {

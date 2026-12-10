@@ -1,6 +1,8 @@
 import { CAIRN_METRIC_PARAM } from './contracts';
-import type { CiResult, CiRow, ReportModel, ReportRow } from './contracts';
-import { formatNumber } from './render/adf';
+import type { CiNarrative, CiNarrativeFlag, CiResult, CiRow, ReportModel, ReportRow } from './contracts';
+import { extractNarratives, narrativeFlagSentence, writtenText } from './narrative';
+import { formatNumber, singularUnit } from './render/adf';
+import type { AdfNode } from './render/adf';
 import { rowLabel } from './render/model';
 
 type Json = { type?: string; text?: string; content?: Json[]; marks?: { type: string; attrs?: Record<string, unknown> }[]; attrs?: Record<string, unknown> };
@@ -123,6 +125,116 @@ function equal(ledger: number, page: number): boolean {
   return Math.abs(page - ledger) <= 1e-9 * Math.max(Math.abs(ledger), Math.abs(page));
 }
 
+// ---------------------------------------------------------------------------
+// Written answers
+// ---------------------------------------------------------------------------
+
+/**
+ * Figures typed into the narrative answers are checked too: "230 children" in a story of change must be a number Jira
+ * backs. Only a digit number immediately followed by a unit word the report uses is looked at. Numbers written as words
+ * ("two workshops") are deliberately NOT checked: reading them reliably is guesswork, and the popup says so.
+ */
+const NUMBER_SRC = String.raw`\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?`;
+/**
+ * A word before the number that makes it a label, not a count: "Year 3 children" is a class, not 3 children.
+ * Capitalized label words always count as labels ("Term 2 volunteers"). Lowercase ones only for the small numbers a
+ * label would carry ("year 3 children"), so "this term 230 children" is still checked.
+ */
+const LABEL_WORDS = new Set([
+  'year', 'grade', 'class', 'term', 'week', 'level', 'form', 'stage', 'phase', 'group', 'page', 'step', 'number',
+  'no', 'day', 'room', 'table', 'quarter', 'q', 'tier', 'cohort', 'module', 'unit', 'session', 'version', 'ward',
+]);
+const SMALL_LABEL_MAX = 13;
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+interface UnitFamily {
+  key: string; // singular, lower case
+  display: string; // the ledger's own wording, e.g. "children"
+}
+
+function unitFamilies(ledger: ReportModel): Map<string, UnitFamily> {
+  const byWord = new Map<string, UnitFamily>();
+  for (const s of ledger.sections)
+    for (const r of s.rows) {
+      const unit = r.result.unit?.trim();
+      if (!unit || unit === '%') continue;
+      const fam: UnitFamily = { key: singularUnit(unit).toLowerCase(), display: unit };
+      for (const w of [unit.toLowerCase(), fam.key]) if (!byWord.has(w)) byWord.set(w, fam);
+    }
+  return byWord;
+}
+
+const yearLike = (raw: string, n: number): boolean => !raw.includes(',') && Number.isInteger(n) && n >= 1900 && n <= 2100;
+
+/** Compare every figure typed under a narrative heading with the ledger's measures that share its unit. */
+export function checkNarratives(input: { pageAdf: unknown; ledger: ReportModel }): CiNarrative | undefined {
+  let adf = input.pageAdf;
+  if (typeof adf === 'string') {
+    try {
+      adf = JSON.parse(adf);
+    } catch {
+      return undefined;
+    }
+  }
+  const items = input.ledger.sections.flatMap((s) => s.narratives.map((n) => ({ id: n.item.id, heading: n.item.heading.trim() || 'Narrative' })));
+  if (items.length === 0) return undefined;
+  const kept = extractNarratives(adf, items);
+  const families = unitFamilies(input.ledger);
+  if (families.size === 0 && Object.keys(kept).length === 0) return undefined;
+
+  // Longest unit words first, so "book drops" wins over a shorter word it contains.
+  const words = [...families.keys()].sort((a, b) => b.length - a.length);
+  const re =
+    words.length === 0
+      ? null
+      : new RegExp(`(?<![\\w.,/:+\\-$£€₹#])(${NUMBER_SRC})[ \u00a0](${words.map(escapeRe).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
+
+  let checked = 0;
+  let sawText = false;
+  const flags: CiNarrativeFlag[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    const nodes = kept[item.id];
+    if (!nodes) continue;
+    const text = writtenText(nodes as AdfNode[]);
+    if (!text) continue;
+    sawText = true;
+    if (!re) continue;
+    for (const m of text.matchAll(re)) {
+      const raw = m[1] as string;
+      const n = Number(raw.replace(/,/g, ''));
+      const fam = families.get((m[2] as string).toLowerCase());
+      if (!fam || !Number.isFinite(n)) continue;
+      const before = /([A-Za-z]+)\s*$/.exec(text.slice(0, m.index))?.[1];
+      if (before && LABEL_WORDS.has(before.toLowerCase()) && !raw.includes(',')) {
+        if (/^[A-Z]/.test(before) || (Number.isInteger(n) && n <= SMALL_LABEL_MAX)) continue;
+      }
+
+      const backed: Array<{ label: string; value: number }> = [];
+      const bySeen = new Set<string>();
+      for (const s of input.ledger.sections)
+        for (const r of s.rows) {
+          const res = r.result;
+          if (res.status !== 'ok' || res.value === null || !res.unit || bySeen.has(res.metricId)) continue;
+          if (singularUnit(res.unit).toLowerCase() !== fam.key) continue;
+          bySeen.add(res.metricId);
+          backed.push({ label: rowLabel(r), value: res.value });
+        }
+      const isBacked = backed.some((b) => equal(b.value, n));
+      // A bare year ("in 2026 sessions ran...") is a date, not a count, unless it happens to be a figure Jira backs.
+      if (!isBacked && yearLike(raw, n)) continue;
+      checked++;
+      if (isBacked) continue;
+      const k = `${item.id}|${n}|${fam.key}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      flags.push({ heading: item.heading, said: `${raw} ${m[2]}`, number: n, unit: fam.display, backed });
+    }
+  }
+  return sawText ? { checked, flags } : undefined;
+}
+
 export function check(input: { pageAdf: unknown; ledger: ReportModel; checkedAt: string }): CiResult {
   let adf = input.pageAdf;
   if (typeof adf === 'string') {
@@ -194,8 +306,12 @@ export function check(input: { pageAdf: unknown; ledger: ReportModel; checkedAt:
     }
   }
 
-  const mismatches = out.filter((r) => r.status === 'mismatch').length;
+  const tableMismatches = out.filter((r) => r.status === 'mismatch').length;
   const checked = out.filter((r) => r.status === 'match' || r.status === 'mismatch').length;
+  const narrative = checkNarratives({ pageAdf: adf, ledger: input.ledger });
+  const flags = narrative?.flags ?? [];
+  const mismatches = tableMismatches + flags.length;
+  for (const f of flags) details.push(narrativeFlagSentence(f));
   const status: CiResult['status'] = mismatches > 0 ? 'fail' : unlinked.length > 0 ? 'unknown' : 'pass';
 
   const parts: string[] = [];
@@ -224,6 +340,18 @@ export function check(input: { pageAdf: unknown; ledger: ReportModel; checkedAt:
       `${absent.length} ${absent.length === 1 ? 'measure' : 'measures'} from the report ${absent.length === 1 ? "isn't" : "aren't"} on this page: ${absent.join(', ')}.`,
     );
   }
+  if (narrative && flags.length === 0 && narrative.checked > 0) {
+    const n = narrative.checked;
+    parts.push(`${n} ${n === 1 ? 'figure' : 'figures'} in the written answers ${checked > 0 ? 'also ' : ''}${n === 1 ? 'matches' : 'match'} Jira.`);
+  }
 
-  return { status, checked, mismatches, rows: out, checkedAt: input.checkedAt, summary: parts.join(' ') };
+  return {
+    status,
+    checked,
+    mismatches,
+    rows: out,
+    checkedAt: input.checkedAt,
+    summary: parts.join(' '),
+    ...(narrative ? { narrative } : {}),
+  };
 }

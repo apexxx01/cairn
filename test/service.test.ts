@@ -87,7 +87,7 @@ vi.mock('../src/adapters/store', () => ({
 
 import * as service from '../src/service';
 import { toAdf } from '../src/core/render/adf';
-import { build, missing } from '../src/actions';
+import { build, clamp, missing, narrative, resolveFunder } from '../src/actions';
 import { CairnError } from '../src/adapters/errors';
 import { resolver } from '../src/index';
 
@@ -558,6 +558,70 @@ describe('Rovo actions', () => {
     expect(text).toContain('Create a Task under READ-1 labeled assessment and improved');
     expect(text).toContain('**City Council**');
     expect(text.length).toBeLessThanOrEqual(1500);
+  });
+});
+
+describe('Rovo action draft-story', () => {
+  it('narrativeFacts: verified figures, missing required measures, the funder questions, the period and program', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const f = await service.narrativeFacts(EPIC, 'community_foundation');
+    expect(f).toMatchObject({ epicKey: EPIC, funderId: 'community_foundation', programmeName: 'Reading Buddies' });
+    expect(f.periodLabel).toBeTruthy();
+    expect(f.figures).toContainEqual(expect.objectContaining({ label: 'Children enrolled this quarter', value: 214, unit: 'children', evidenceUrl: expect.stringContaining(SITE) }));
+    expect(f.missing).toEqual([expect.objectContaining({ label: 'Children who improved their reading level', reasonText: 'no data in Jira yet' })]);
+    expect(f.figures.some((x) => x.label === 'Children who improved their reading level')).toBe(false);
+    expect(f.prompts.length).toBeGreaterThan(0);
+    expect(f.prompts.every((p) => p.heading && p.prompt)).toBe(true);
+    await expect(service.narrativeFacts(EPIC, 'nope')).rejects.toMatchObject({ code: 'unknown_funder' });
+  });
+
+  it('says first that these are the only figures, lists "- Label: 214 children", then the funder questions', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const text = await narrative({ epicKey: EPIC, funderId: 'Community Foundation' });
+    const lines = text.split('\n');
+    expect(lines[0]).toMatch(/^Use only these figures for Reading Buddies, .+; do not write any other number:$/);
+    expect(lines).toContain('- Children enrolled this quarter: 214 children');
+    expect(text).toContain('The Community Foundation report asks:');
+    expect(text.indexOf('214 children')).toBeLessThan(text.indexOf('report asks:'));
+    expect(text).not.toContain('evidence');
+    expect(text.length).toBeLessThanOrEqual(1500);
+    expect(text).not.toMatch(/[\u2013\u2014]/);
+  });
+
+  it('a required figure that is missing is said to be missing, never listed with a number', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const text = await narrative({ epicKey: EPIC, funderId: 'community_foundation' });
+    expect(text).toContain('- Children who improved their reading level: missing (no data in Jira yet); do not write a figure for it');
+    expect(text).not.toMatch(/Children who improved their reading level: \d/);
+  });
+
+  it('reuses resolveFunder: asks which funder when several are set up, names the options when it does not match', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    expect(await narrative({ epicKey: EPIC })).toBe((resolveFunder(undefined, SETUP.funderIds) as { ask: string }).ask);
+    expect(await narrative({ epicKey: EPIC, funderId: 'Rotary' })).toContain("I don't see that funder");
+    await service.setupGrant(EPIC, { ...SETUP, funderIds: ['generic'] });
+    expect(await narrative({ epicKey: EPIC })).toContain('Use only these figures');
+  });
+
+  it('takes the epic from the Rovo context, and explains when the epic is not set up or not given', async () => {
+    expect(await narrative({ funderId: 'generic' })).toContain('Which epic?');
+    expect(await narrative({ epicKey: EPIC, funderId: 'generic' })).toContain("isn't set up");
+    await service.setupGrant(EPIC, SETUP);
+    expect(await narrative({ context: { jira: { issueKey: EPIC } }, funderId: 'generic' })).toContain('Use only these figures');
+  });
+
+  it('turns a Jira failure into a plain sentence', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    m.fetchEpicTree.mockRejectedValue(new Error('boom'));
+    expect(await narrative({ epicKey: EPIC, funderId: 'generic' })).toMatch(/^Couldn't gather the figures for the story/);
+  });
+
+  it('clamp keeps the header, drops from the end and says how many were left out', () => {
+    const lines = Array.from({ length: 80 }, (_, i) => `- Measure ${i}: ${i} children`);
+    const out = clamp('Use only these figures:', lines, 300);
+    expect(out.length).toBeLessThanOrEqual(300);
+    expect(out.startsWith('Use only these figures:\n- Measure 0: 0 children')).toBe(true);
+    expect(out).toMatch(/…and \d+ more\.$/);
   });
 });
 

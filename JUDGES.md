@@ -4,7 +4,7 @@ Cairn builds each funder's report from the Jira work behind it and proves every 
 
 ## Try it (3 minutes)
 
-1. **Install** Cairn on a Jira and Confluence site using the install link in the submission.
+1. **Install** Cairn on a Jira and Confluence site using the install link given with the submission.
 2. Open **Apps, then Cairn** and click **Try it with a sample program**. It creates a made-up literacy program in its own Jira project and shows live progress while it loads.
 3. Open the program's epic. In the right-hand sidebar, expand **Cairn**.
 4. Click **Build report** on one funder. A Confluence page opens with every number linked to the Jira search that produces it.

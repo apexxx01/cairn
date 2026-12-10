@@ -7,7 +7,7 @@ import { getGrant } from './adapters/store';
 import { assertIssueKey } from './adapters/errors';
 import { getProfile } from './core/profiles';
 import { valueText } from './core/render/adf';
-import { REASON_TEXT, buildReport, whatsMissing } from './service';
+import { REASON_TEXT, buildReport, narrativeFacts, whatsMissing } from './service';
 
 export const MAX_CHARS = 1500;
 
@@ -138,5 +138,40 @@ export async function missing(payload: ActionPayload): Promise<string> {
     return clamp(`${parts.join('. ')}.`, lines);
   } catch (e) {
     return failure("check what's missing", e);
+  }
+}
+
+const PROMPT_CHARS = 220;
+const shorten = (t: string): string => (t.length > PROMPT_CHARS ? `${t.slice(0, PROMPT_CHARS - 1).trimEnd()}…` : t);
+
+/**
+ * Facts for drafting a story of change: the verified figures and the funder's questions, nothing else. The agent
+ * writes the prose; Report CI later flags any figure Jira does not back.
+ */
+export async function narrative(payload: ActionPayload): Promise<string> {
+  try {
+    const epicKey = epicKeyFrom(payload ?? {});
+    if (!epicKey) return 'Which epic? Give me its key, like READ-1.';
+    const funderIds = await setUp(epicKey);
+    if (!funderIds) return notSetUp(epicKey);
+    const pick = resolveFunder(payload.funderId, funderIds);
+    if ('ask' in pick) return pick.ask;
+
+    const facts = await narrativeFacts(epicKey, pick.id);
+    const period = facts.periodLabel.replace(/\s*[\u2013\u2014]\s*/g, ' to ');
+    const header = `Use only these figures for ${facts.programmeName}, ${period}; do not write any other number:`;
+    const lines: string[] = [];
+    if (facts.figures.length === 0 && facts.missing.length === 0) lines.push('- No figures are available for this funder yet.');
+    for (const f of facts.figures) lines.push(`- ${f.label}: ${valueText(f.value, f.unit)}`);
+    for (const m of facts.missing) lines.push(`- ${m.label}: missing (${m.reasonText}); do not write a figure for it`);
+    if (facts.prompts.length > 0) {
+      lines.push(`The ${getProfile(pick.id)?.shortName ?? 'funder'} report asks:`);
+      for (const p of facts.prompts) lines.push(`- ${p.heading}: ${shorten(p.prompt)}`);
+    } else {
+      lines.push('This funder has no written questions; offer a short narrative only if the user asks.');
+    }
+    return clamp(header, lines);
+  } catch (e) {
+    return failure('gather the figures for the story', e);
   }
 }

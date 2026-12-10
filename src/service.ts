@@ -8,6 +8,7 @@ import type {
   GrantConfig,
   MetricDef,
   MetricResult,
+  ManualValue,
   MetricSource,
   MissingReason,
   PeriodSpec,
@@ -685,6 +686,57 @@ export async function whatsMissing(epicKey: string, funderId?: string | null) {
 }
 
 // ---------------------------------------------------------------------------
+// narrativeFacts: what an agent may use to draft a story of change
+// ---------------------------------------------------------------------------
+
+export interface NarrativeFacts {
+  epicKey: string;
+  funderId: string;
+  funderName: string;
+  programmeName: string;
+  periodLabel: string;
+  prompts: Array<{ heading: string; prompt: string }>;
+  figures: Array<{ metricId: string; label: string; value: number; unit: string | null; evidenceUrl: string | null }>;
+  /** Required measures Jira cannot back yet: say they are missing, never list a number for them. */
+  missing: Array<{ metricId: string; label: string; reasonText: string }>;
+}
+
+/** The verified figures and the funder's questions from the same ledger the report is built from. */
+export async function narrativeFacts(epicKey: string, funderId: string): Promise<NarrativeFacts> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  requireFunder(grant, funderId);
+  const model = ledgerFor(await prepare(key, grant), funderId);
+  const figures: NarrativeFacts['figures'] = [];
+  const missing: NarrativeFacts['missing'] = [];
+  const seen = new Set<string>();
+  const prompts: NarrativeFacts['prompts'] = [];
+  for (const sec of model.sections) {
+    for (const row of sec.rows) {
+      const r = row.result;
+      if (seen.has(r.metricId)) continue;
+      seen.add(r.metricId);
+      if (r.status === 'ok' && r.value !== null) {
+        figures.push({ metricId: r.metricId, label: rowLabel(row), value: r.value, unit: r.unit, evidenceUrl: r.evidence.url });
+      } else if (row.item.required) {
+        missing.push({ metricId: r.metricId, label: rowLabel(row), reasonText: REASON_TEXT[r.reason ?? 'noData'] });
+      }
+    }
+    for (const n of sec.narratives) prompts.push({ heading: n.item.heading.trim() || 'Narrative', prompt: n.item.prompt.trim() });
+  }
+  return {
+    epicKey: key,
+    funderId,
+    funderName: model.funder.name,
+    programmeName: model.programmeName,
+    periodLabel: model.period.label,
+    prompts,
+    figures,
+    missing,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // createGapTask
 // ---------------------------------------------------------------------------
 
@@ -1078,17 +1130,47 @@ async function saveMeasureDef(grant: GrantConfig, metricId: string, def: MetricD
   };
 }
 
-export async function setMeasure(epicKey: string, metricId: string, source: unknown): Promise<MeasureSaved> {
+/** A value somebody types in for a measure Jira can't count (a CRM export, a paper sign-in sheet). */
+export interface ManualInput {
+  value?: unknown;
+  note?: unknown;
+  evidenceUrl?: unknown;
+}
+
+function checkedManual(input: ManualInput, enteredBy: string | null, accountId: string, now: string): ManualValue | null {
+  if (input.value === undefined || input.value === null || input.value === '') return null;
+  const value = typeof input.value === 'number' ? input.value : Number(String(input.value).replace(/,/g, '').trim());
+  if (!Number.isFinite(value) || Math.abs(value) > 1e12) {
+    throw new CairnError('invalid_input', 400, 'That is not a number', 'Type a plain number, like 120 or 37.5.');
+  }
+  const note = typeof input.note === 'string' && input.note.trim() ? input.note.trim().slice(0, 200) : null;
+  let evidenceUrl: string | null = null;
+  if (typeof input.evidenceUrl === 'string' && input.evidenceUrl.trim()) {
+    const raw = input.evidenceUrl.trim();
+    if (!/^https?:\/\//i.test(raw) || raw.length > 500) {
+      throw new CairnError('invalid_input', 400, 'That link does not look right', 'Paste a full web address that starts with https://.');
+    }
+    evidenceUrl = raw;
+  }
+  return { value, ownerAccountId: accountId, enteredBy, evidenceUrl, note, updatedAt: now };
+}
+
+export async function setMeasure(epicKey: string, metricId: string, source: unknown, manual?: ManualInput): Promise<MeasureSaved> {
   const key = assertIssueKey(epicKey);
-  const grant = requireGrant(await getGrant(key), key);
+  let grant = requireGrant(await getGrant(key), key);
   const base = requireMeasure(grant, metricId);
   const prep = await prepare(key, grant, { allNumberFields: true });
   const clean = checkedSource(source, boardScan(prep));
+  if (clean.kind === 'manual' && manual) {
+    const me = await currentUser();
+    const entered = checkedManual(manual, me.displayName || null, me.accountId, nowIso());
+    if (entered) grant = { ...grant, manual: { ...grant.manual, [metricId]: entered } };
+  }
   const lib = METRIC_LIBRARY[metricId];
   // Back to the library rule: store the library's own definition so it stops counting as custom.
   const def: MetricDef =
     lib && sameSource(clean, lib.source) ? structuredClone(lib) : { ...base, source: clean, description: describeMeasureSource(clean) };
-  return saveMeasureDef(grant, metricId, def, prep);
+  return saveMeasureDef(grant, metricId, def, { ...prep, grant });
 }
 
 export async function resetMeasure(epicKey: string, metricId: string): Promise<MeasureSaved> {

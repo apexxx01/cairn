@@ -81,6 +81,8 @@ export interface ManualValue {
   evidenceUrl: string | null;
   note: string | null;
   updatedAt: IsoDateTime;
+  /** Display name of whoever typed it in, so the evidence line reads like a person, not an account id. */
+  enteredBy?: string | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -244,6 +246,20 @@ export interface CiRow {
   evidence: Evidence;
 }
 
+/** One figure typed in a written answer that Jira does not back. */
+export interface CiNarrativeFlag {
+  heading: string; // the narrative heading it was written under
+  said: string; // number and unit as typed, e.g. "230 children"
+  number: number;
+  unit: string; // the ledger's unit, e.g. "children"
+  backed: Array<{ label: string; value: number }>; // what Jira does back for that unit
+}
+
+export interface CiNarrative {
+  checked: number; // figures with a recognized unit that were compared with Jira
+  flags: CiNarrativeFlag[];
+}
+
 export interface CiResult {
   status: 'pass' | 'fail' | 'unknown';
   checked: number;
@@ -251,6 +267,8 @@ export interface CiResult {
   rows: CiRow[];
   checkedAt: IsoDateTime;
   summary: string; // "1 number on this page is not in Jira: Children enrolled says 250, Jira says 214"
+  /** Only present when the page has written answers. Flags count toward `mismatches` and make the status 'fail'. */
+  narrative?: CiNarrative;
 }
 
 /** Marker embedded in every number's link on a Cairn page so CI can find it after edits. */

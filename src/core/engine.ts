@@ -243,8 +243,8 @@ export function evaluate(def: MetricDef | undefined, metricId: string, ctx: Eval
     if (!manual || !isNumber(manual.value)) {
       return missing(def, metricId, 'noValue', emptyEvidence('Waiting for a manually entered value'), owner);
     }
-    const who = manual.ownerAccountId ?? 'unknown owner';
-    let note = `Entered manually by ${who} on ${isoDay(manual.updatedAt, ctx.timezone)}`;
+    const who = manual.enteredBy || manual.ownerAccountId || 'someone';
+    let note = `Entered by hand by ${who} on ${isoDay(manual.updatedAt, ctx.timezone)}, not counted from Jira`;
     if (manual.note) note += `: ${manual.note}`;
     return {
       metricId,

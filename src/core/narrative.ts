@@ -2,6 +2,8 @@
  * Hand-written answers on a report page must survive a Refresh. The page is the only place they live, so before a
  * rebuild we read them back out of the live page and put them under the same headings in the new one.
  */
+import type { CiNarrativeFlag } from './contracts';
+import { formatNumber } from './render/adf';
 import type { AdfNode } from './render/adf';
 
 export const PLACEHOLDER_PREFIX = 'Write your answer here';
@@ -60,4 +62,20 @@ export function narrativeText(nodes: AdfNode[]): string {
     .map((n) => textOf(n).trim())
     .filter((t) => t.length > 0)
     .join('\n\n');
+}
+
+/**
+ * The sentence a flag is shown as, in the CI summary and the byline popup:
+ * "Story of change says 230 children; Jira backs 214 (Children enrolled) or 4 (Reading-level gains)".
+ */
+export function narrativeFlagSentence(f: CiNarrativeFlag): string {
+  const backed = f.backed.map((b) => `${formatNumber(b.value)} (${b.label})`);
+  const list = backed.length <= 1 ? backed.join('') : `${backed.slice(0, -1).join(', ')} or ${backed[backed.length - 1]}`;
+  const tail = backed.length === 0 ? `Jira has no figure for ${f.unit} yet` : `Jira backs ${list}`;
+  return `${f.heading} says ${f.said}; ${tail}`;
+}
+
+/** What a person wrote under a heading, without Cairn's own prompt line if it is still sitting there. */
+export function writtenText(nodes: AdfNode[]): string {
+  return narrativeText(nodes.filter((n) => !textOf(n).trim().startsWith(PLACEHOLDER_PREFIX)));
 }

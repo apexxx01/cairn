@@ -16,10 +16,15 @@ import ForgeReconciler, {
   useProductContext,
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
-import type { CiResult, CiRow } from '../core/contracts';
+import type { CiNarrative, CiResult, CiRow } from '../core/contracts';
 import {
+  CI_WORDS_NOTE,
+  CI_WRITTEN_TITLE,
   NOT_CAIRN_TEXT,
   ciAbsentNote,
+  ciFailBody,
+  ciNarrativeFlagLines,
+  ciNarrativeOkLine,
   ciRowsByStatus,
   ciUnknownBody,
   ciView,
@@ -105,6 +110,31 @@ function Table({ rows }: { rows: CiRow[] }) {
   );
 }
 
+/** Figures typed into the written answers, checked the same way as the table. Hidden when the page has none. */
+function WrittenAnswers({ narrative }: { narrative: CiNarrative | undefined }) {
+  if (!narrative) return null;
+  const lines = ciNarrativeFlagLines(narrative);
+  return (
+    <Stack space="space.075">
+      {lines.length > 0 ? (
+        <>
+          <Text weight="bold">{CI_WRITTEN_TITLE}</Text>
+          {lines.map((l) => (
+            <Text key={l}>{l}</Text>
+          ))}
+        </>
+      ) : narrative.checked > 0 ? (
+        <Text size="small" color="color.text.subtle">
+          {ciNarrativeOkLine(narrative.checked)}
+        </Text>
+      ) : null}
+      <Text size="small" color="color.text.subtlest">
+        {CI_WORDS_NOTE}
+      </Text>
+    </Stack>
+  );
+}
+
 function Recheck({ onClick, busy }: { onClick: () => void; busy: boolean }) {
   return (
     <Inline space="space.100" alignBlock="center">
@@ -181,12 +211,10 @@ const App = () => {
     return (
       <Stack space="space.150">
         <SectionMessage appearance="error" title={v.headline}>
-          <Text>
-            Fix the figures below, or rebuild the report from the program epic. Each one links to the Jira work it
-            should come from.
-          </Text>
+          <Text>{ciFailBody(mismatched.length + unlinked.length > 0, (res.narrative?.flags.length ?? 0) > 0)}</Text>
         </SectionMessage>
-        <Table rows={[...mismatched, ...unlinked]} />
+        {mismatched.length + unlinked.length > 0 ? <Table rows={[...mismatched, ...unlinked]} /> : null}
+        <WrittenAnswers narrative={res.narrative} />
         {matched.length > 0 ? (
           <Text size="small" color="color.text.subtle">
             {matched.length === 1 ? '1 other number matches Jira.' : `${matched.length} other numbers match Jira.`}
@@ -210,6 +238,7 @@ const App = () => {
             {matched.length === 1 ? '1 other number matches Jira.' : `${matched.length} other numbers match Jira.`}
           </Text>
         ) : null}
+        <WrittenAnswers narrative={res.narrative} />
         <Recheck onClick={recheck} busy={rechecking} />
       </Stack>
     );
@@ -235,6 +264,7 @@ const App = () => {
         <Text color="color.text.subtle">Add a number from Jira and it will be checked here.</Text>
       )}
       {absent.length > 0 ? <Text size="small" color="color.text.subtle">{ciAbsentNote(absent.length)}</Text> : null}
+      <WrittenAnswers narrative={res.narrative} />
       <Recheck onClick={recheck} busy={rechecking} />
     </Stack>
   );

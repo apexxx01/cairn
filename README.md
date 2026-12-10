@@ -14,6 +14,8 @@ Tendai (a fictional but typical user) is the only grant writer at a twelve-perso
 
 A small charity running a literacy program might report to seven funders, each wanting a different format. The program manager, often the only grant writer, retypes the same numbers into every report, and a typo on page 9 quietly disagrees with page 2. Funders and auditors can't check any figure without asking.
 
+Cairn ships three funder formats today (a foundation's quarterly report, a city council report and a plain progress summary). The Measures editor changes what any of them counts to match your board's labels, issue types and number fields.
+
 ## What Cairn does
 
 - **Builds the report from the work.** Open the program epic, pick a funder, click Build. Cairn creates the report as a Confluence page in that funder's format.

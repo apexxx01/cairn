@@ -20,6 +20,7 @@ import {
   resetMeasure,
   runProof,
   setMeasure,
+  type ManualInput,
   setupGrant,
   whatsMissing,
 } from './service';
@@ -168,7 +169,7 @@ export const handlers: Record<string, Handler> = {
 
   previewMeasure: async (req) => ({ ...(await previewMeasure(epicKeyOf(req), measureIdOf(req), req.payload?.source)) }),
 
-  setMeasure: async (req) => ({ ...(await setMeasure(epicKeyOf(req), measureIdOf(req), req.payload?.source)) }),
+  setMeasure: async (req) => ({ ...(await setMeasure(epicKeyOf(req), measureIdOf(req), req.payload?.source, req.payload?.manual as ManualInput | undefined)) }),
 
   resetMeasure: async (req) => ({ ...(await resetMeasure(epicKeyOf(req), measureIdOf(req))) }),
 };

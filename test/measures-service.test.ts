@@ -346,6 +346,26 @@ describe('setMeasure and resetMeasure', () => {
     expect((await valueOf('community_foundation', 'books_distributed')).reason).toBe('noValue');
   });
 
+  it('stores a typed-in value with who entered it, and the report line says it is not from Jira', async () => {
+    const saved = await service.setMeasure(EPIC, 'books_distributed', { kind: 'manual' }, { value: '1,250', note: 'school sign-in sheets', evidenceUrl: 'https://example.org/sheet' });
+    expect(saved).toMatchObject({ status: 'ok', value: 1250 });
+    expect(grantOf().manual.books_distributed).toMatchObject({ value: 1250, enteredBy: 'Tendai', ownerAccountId: 'acct-me', evidenceUrl: 'https://example.org/sheet', note: 'school sign-in sheets' });
+    const row = await valueOf('community_foundation', 'books_distributed');
+    expect(row.evidence.note).toMatch(/^Entered by hand by Tendai on \d{4}-\d{2}-\d{2}, not counted from Jira: school sign-in sheets$/);
+    expect(row.evidence.jql).toBeNull();
+  });
+
+  it('rejects a typed value that is not a number or a link that is not a web address', async () => {
+    await expect(service.setMeasure(EPIC, 'books_distributed', { kind: 'manual' }, { value: 'lots' })).rejects.toMatchObject({ code: 'invalid_input' });
+    await expect(service.setMeasure(EPIC, 'books_distributed', { kind: 'manual' }, { value: 5, evidenceUrl: 'javascript:alert(1)' })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(grantOf().manual.books_distributed).toBeUndefined();
+  });
+
+  it('ignores a typed value when the measure is not entered by hand', async () => {
+    await service.setMeasure(EPIC, 'sessions_delivered', BOOKS_FOR_SESSIONS, { value: 99 });
+    expect(grantOf().manual.sessions_delivered).toBeUndefined();
+  });
+
   it('saving the library rule again stores the library definition and is not custom', async () => {
     await service.setMeasure(EPIC, 'sessions_delivered', BOOKS_FOR_SESSIONS);
     const back = await service.setMeasure(EPIC, 'sessions_delivered', METRIC_LIBRARY.sessions_delivered!.source);
