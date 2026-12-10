@@ -1,10 +1,10 @@
 # For judges: a 3-minute path
 
-Cairn builds each funder's report from the Jira work behind it and proves every number. Everything below uses the fictional "Reading Buddies" sample program, which is labeled as sample data wherever it appears. Nothing in it is real.
+Cairn builds each funder's report from the Jira work behind it and links every number to the Jira search behind it (a number typed in by hand is labeled as such and has no search). Everything below uses the fictional "Reading Buddies" sample program, which is labeled as sample data wherever it appears. Nothing in it is real.
 
 ## Try it (3 minutes)
 
-1. **Install** Cairn on a Jira and Confluence site using the install link given with the submission.
+1. **Install** Cairn on a Jira and Confluence site using the install link given with the submission (the link is not created yet; this line stays until it is).
 2. Open **Apps, then Cairn** and click **Try it with a sample program**. It creates a made-up literacy program in its own Jira project and shows live progress while it loads.
 3. Open the program's epic. In the right-hand sidebar, expand **Cairn**.
 4. Click **Build report** on one funder. A Confluence page opens with every number linked to the Jira search that produces it.
@@ -20,7 +20,7 @@ Cairn builds each funder's report from the Jira work behind it and proves every 
 | Technological implementation | `src/core/` (metric engine, report model, Report CI) is pure TypeScript with 500+ tests, property tests and an official-schema check on the Confluence document: `npm test`. Run proof (`src/core/proof.ts`) uses Jira's own search as the oracle. Forge surfaces: issue sidebar panel, Confluence byline, global page, Rovo agent with three actions, queue-based sample loader. |
 | Design | One Grant card in the epic sidebar, a designed state for every failure (see `receipts.json` and the screenshots under `council/`), plain-language copy, and a report page a funder can read. |
 | Potential impact | A grant writer at a small charity retypes the same numbers into several funders' formats. Cairn removes the retyping, shows what is missing before the funder does, and makes every figure checkable. |
-| Innovation | Report CI (a check on the Confluence page itself) and Run proof (Jira's own search re-runs every number). The model never produces a number: the engine does, and the numbers are checked. |
+| Innovation | Report CI (a check on the Confluence page itself) and Run proof (Jira's own search re-runs the query behind every number; it proves the number matches the rule Cairn shows, not that the rule is the right one). The model never produces a number: the engine does, and the numbers are checked. |
 | Presentation | The demo video and the README first screen. |
 
 ## Honest limits

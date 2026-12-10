@@ -15,20 +15,21 @@ Session start: 10 Dec 2026. Tag `baseline-before-qol` = 9925f0d (created at the 
 |---|------|--------|
 | 1 | Break-it pass | DONE. 18 real bugs fixed, 113 new tests (docs/FUZZ_FINDINGS.md). Engine-only timings: 214 children ~60 ms, 1000 ~260 ms, 5000 ~290 ms (no API). |
 | 2 | Forge reality audit | DONE as a doc (docs/FORGE_AUDIT.md). All 9 scopes used, no egress (ASSUMED from grep). Fixed: module-level caches, silent 12,500-item truncation. Open (ASSUMED): read-modify-write races, 1000-child timing on a real site, 32 KB property limit. |
-| 3 | Security pass | DONE (SECURITY.md). JQL and link holes fixed in task 1; removed the retry-as-app on field creation; npm audit: moderate findings only inside Forge's own @forge/* tooling. |
+| 3 | Security pass | DONE (SECURITY.md). JQL and link holes fixed in task 1; removed the retry-as-app on field creation; npm audit: 8 high + 13 moderate, all inside Forge's own @forge/* packages; upgrading to the newest releases does not clear the highs (tested in a scratch copy), so deferred and documented. |
 | 4 | Design + presentation | PARTLY. Added home first-run steps (3), "Work not counted" explainer (live-checked on dev). Labels and focus on all form controls were already present. NOT done: seed CLI (see decisions), 'every state' copy sweep beyond what exists. |
 | 5 | HOW_IT_WORKS + IMPACT | DONE (docs/). Every hours-saved figure is an ESTIMATE. |
 | 6 | Listing/legal drafts | Scaffolding only (docs/legal/). Tagline, summary and story need an Opus session. |
 | 7 | Video | Shot list + pre-flight only (docs/VIDEO_PREFLIGHT.md). Script needs Opus. |
 | 8 | Second-site kit | DONE (docs/SECOND_SITE_CHECKLIST.md). |
-| 9 | Fresh-judge pass | running (JUDGE_PACKET_R3) |
+| 9 | Fresh-judge pass | DONE: 61/100 (before: 62; within noise). See below. |
 | 10 | Extras | pending |
 
 ## Test / tsc status
 Start: 518 tests. Now: 637 passing, tsc clean, forge lint no issues. Dev redeployed and live-checked 11 Dec (council/G2-wip/LIVE_CHECK.md). Production is still prod-1 and is BEHIND main.
 
 ## Fresh-judge scores
-Before (post-G1, G2-wip packet): 62/100, lineup #1 of 4. After: pending.
+Before (post-G1, same packet format): 62/100 (T15 D14 I11 N14 P8). After (round 3, 11 Dec): 61/100 (T15 D14 I12 N13 P7). Within the +-4 noise: nothing in this session touches the two things that cap the score (no install link, no video). Lineup, earlier today: #1 of 4, no flips.
+Round 3 ranked fixes: install link + 2-min video +8 to +10; one real nonprofit quote or non-sample board +4 to +5; clean sample data +2 to +3 (the judge saw old screenshots, '1 volunteers' is already fixed in code); say Run proof checks consistency not correctness +1 to +2 (done in JUDGES.md); scheduled Report CI +2 (not built).
 
 ## Blocked / decisions for Apex
 - Opus session needed for Task 6 text and Task 7 script.
