@@ -8,6 +8,7 @@ import type {
   GrantConfig,
   MetricDef,
   MetricResult,
+  MetricSource,
   MissingReason,
   PeriodSpec,
   Period,
@@ -15,9 +16,19 @@ import type {
   ReportRow,
 } from './core/contracts';
 import { check } from './core/ci';
-import { evaluate, unclassified as unclassifiedOf } from './core/engine';
+import { evaluate, selectIssues, unclassified as unclassifiedOf } from './core/engine';
+import {
+  describeMeasureSource,
+  sameSource,
+  scanEpic,
+  suggestMappings,
+  validateSource,
+  type EpicScan,
+  type Suggestion,
+  type ValidateOptions,
+} from './core/measures';
 import { localDate, resolvePeriod } from './core/period';
-import { PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
+import { METRIC_LIBRARY, PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
 import { toAdf } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
@@ -847,6 +858,205 @@ export async function fillSampleGap(epicKey: string) {
     }
   }
   return { epicKey: key, created: run.created, warnings };
+}
+
+// ---------------------------------------------------------------------------
+// Measures: point a funder measure at the user's own labels, types, statuses or number field
+// ---------------------------------------------------------------------------
+
+export const MEASURE_REFRESH_NOTE = 'Refresh the report to update the page.';
+
+export interface MeasureRow {
+  id: string;
+  label: string;
+  unit: string | null;
+  required: boolean;
+  status: 'ok' | 'missing';
+  value: number | null;
+  /** Why it is missing, when it is. */
+  reason: MissingReason | null;
+  /** Plain-language definition of what this measure counts. */
+  describe: string;
+  source: MetricSource;
+  evidenceUrl: string | null;
+  evidenceJql: string | null;
+  suggestions: Suggestion[];
+  isCustom: boolean;
+}
+
+export interface MeasurePreview {
+  status: 'ok' | 'missing';
+  value: number | null;
+  reason: MissingReason | null;
+  /** Items the mapping selects (not capped). */
+  count: number;
+  /** Up to five of them, lowest key first. */
+  sampleKeys: string[];
+  evidenceUrl: string | null;
+  evidenceJql: string | null;
+  describe: string;
+  unit: string | null;
+}
+
+export interface MeasureSaved extends MeasurePreview {
+  isCustom: boolean;
+  /** Funders whose Confluence report was built before this change and now needs a refresh. */
+  reportsToRefresh: string[];
+  note: string;
+}
+
+const SAMPLE_KEY_COUNT = 5;
+
+/** Fields and rule shapes the validator accepts even when nothing on this epic shows them yet: the library's own. */
+function libraryValidation(): ValidateOptions {
+  const sources = Object.values(METRIC_LIBRARY).map((d) => d.source);
+  const allowFields = sources.flatMap((s) => (s.kind === 'field' ? [s.field] : []));
+  return { allowFields: [...new Set(allowFields)], allowSources: sources };
+}
+
+/** The measures a grant's funders report on, in profile order, with whether any funder requires each. */
+function grantMeasureIds(grant: GrantConfig): Array<{ id: string; required: boolean }> {
+  const out = new Map<string, boolean>();
+  for (const fid of grant.funderIds) {
+    const profile = getProfile(fid);
+    if (!profile) continue;
+    for (const section of profile.sections) {
+      for (const item of section.items) {
+        if (item.kind === 'metric') out.set(item.metricId, (out.get(item.metricId) ?? false) || item.required);
+      }
+    }
+  }
+  return [...out.entries()].map(([id, required]) => ({ id, required }));
+}
+
+function requireMeasure(grant: GrantConfig, metricId: string): MetricDef {
+  const known = grantMeasureIds(grant).some((m) => m.id === metricId);
+  const base = grant.metrics[metricId] ?? METRIC_LIBRARY[metricId];
+  if (!known || !base) {
+    throw new CairnError('invalid_input', 400, `${metricId} is not a measure for ${grant.epicKey}`, "That measure isn't part of this epic's funder reports.");
+  }
+  return base;
+}
+
+function boardScan(prep: Prep): EpicScan {
+  return scanEpic(prep.ctx.issues.filter((i) => i.parentKey === prep.ctx.epicKey));
+}
+
+function previewOf(def: MetricDef, metricId: string, prep: Prep): MeasurePreview {
+  const result = evaluate(def, metricId, prep.ctx, prep.grant.manual[metricId]);
+  const selected = def.source.kind === 'manual' ? [] : selectIssues(def.source, prep.ctx);
+  return {
+    status: result.status,
+    value: result.value,
+    reason: result.reason,
+    count: selected.length,
+    sampleKeys: result.evidence.issueKeys.slice(0, SAMPLE_KEY_COUNT),
+    evidenceUrl: result.evidence.url,
+    evidenceJql: result.evidence.jql,
+    describe: describeMeasureSource(def.source),
+    unit: def.unit ?? null,
+  };
+}
+
+function checkedSource(source: unknown, scan: EpicScan): MetricSource {
+  const v = validateSource(source, scan, libraryValidation());
+  if (!v.ok) throw new CairnError('invalid_input', 400, v.message, v.message);
+  return v.source;
+}
+
+export async function getMeasures(epicKey: string) {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const prep = await prepare(key, grant);
+  const scan = boardScan(prep);
+  const ids = grantMeasureIds(grant);
+  const defs: Record<string, MetricDef> = {};
+  for (const { id } of ids) {
+    const d = grant.metrics[id] ?? METRIC_LIBRARY[id];
+    if (d) defs[id] = d;
+  }
+  const suggestions = suggestMappings({
+    issues: prep.ctx.issues,
+    defs,
+    library: METRIC_LIBRARY,
+    ctx: prep.ctx,
+    ignoreLabels: [GAP_LABEL, SAMPLE_EPIC_LABEL],
+  });
+  const measures: MeasureRow[] = [];
+  for (const { id, required } of ids) {
+    const def = defs[id];
+    if (!def) continue;
+    const result = evaluate(grant.metrics[id], id, prep.ctx, grant.manual[id]);
+    const lib = METRIC_LIBRARY[id];
+    measures.push({
+      id,
+      label: def.label,
+      unit: def.unit ?? null,
+      required,
+      status: result.status,
+      value: result.value,
+      reason: result.reason,
+      describe: describeMeasureSource(def.source),
+      source: def.source,
+      evidenceUrl: result.evidence.url,
+      evidenceJql: result.evidence.jql,
+      suggestions: suggestions[id] ?? [],
+      isCustom: !lib || !sameSource(def.source, lib.source),
+    });
+  }
+  return { epicKey: key, periodLabel: prep.period.label, measures, scan };
+}
+
+export async function previewMeasure(epicKey: string, metricId: string, source: unknown): Promise<MeasurePreview> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const base = requireMeasure(grant, metricId);
+  const prep = await prepare(key, grant);
+  const clean = checkedSource(source, boardScan(prep));
+  return previewOf({ ...base, source: clean }, metricId, prep);
+}
+
+async function reportsBuilt(epicKey: string, grant: GrantConfig): Promise<string[]> {
+  const links = await Promise.all(grant.funderIds.map(async (f) => ((await getReportLink(epicKey, f)) ? f : null)));
+  return links.filter((f): f is string => f !== null);
+}
+
+async function saveMeasureDef(grant: GrantConfig, metricId: string, def: MetricDef, prep: Prep): Promise<MeasureSaved> {
+  const next: GrantConfig = { ...grant, metrics: { ...grant.metrics, [metricId]: def }, updatedAt: nowIso() };
+  await saveGrant(next);
+  const lib = METRIC_LIBRARY[metricId];
+  const preview = previewOf(def, metricId, { ...prep, grant: next });
+  return {
+    ...preview,
+    isCustom: !lib || !sameSource(def.source, lib.source),
+    reportsToRefresh: await reportsBuilt(grant.epicKey, grant),
+    note: MEASURE_REFRESH_NOTE,
+  };
+}
+
+export async function setMeasure(epicKey: string, metricId: string, source: unknown): Promise<MeasureSaved> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const base = requireMeasure(grant, metricId);
+  const prep = await prepare(key, grant);
+  const clean = checkedSource(source, boardScan(prep));
+  const lib = METRIC_LIBRARY[metricId];
+  // Back to the library rule: store the library's own definition so it stops counting as custom.
+  const def: MetricDef =
+    lib && sameSource(clean, lib.source) ? structuredClone(lib) : { ...base, source: clean, description: describeMeasureSource(clean) };
+  return saveMeasureDef(grant, metricId, def, prep);
+}
+
+export async function resetMeasure(epicKey: string, metricId: string): Promise<MeasureSaved> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  requireMeasure(grant, metricId);
+  const lib = METRIC_LIBRARY[metricId];
+  if (!lib) {
+    throw new CairnError('invalid_input', 400, `No default for ${metricId}`, 'This measure has no default to go back to.');
+  }
+  const prep = await prepare(key, grant);
+  return saveMeasureDef(grant, metricId, structuredClone(lib), prep);
 }
 
 export async function listSpaces() {
