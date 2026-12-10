@@ -641,22 +641,24 @@ const ProofResult = ({ proof }: { proof: ProofView }) => {
         </Text>
       </SectionMessage>
       {proof.rows.map((r) => (
-        <Inline key={r.metricId} space="space.100" alignBlock="center" shouldWrap>
-          <Lozenge appearance={r.agree ? 'success' : 'removed'}>{r.agree ? 'Match' : 'Differs'}</Lozenge>
+        <Stack key={r.metricId} space="space.025">
           <Text>
             {r.label}: Cairn {r.cairnCount}, Jira {r.jiraCount}
           </Text>
-          {r.url ? (
-            <Link href={r.url} openNewTab>
-              Open the search
-            </Link>
-          ) : null}
+          <Inline space="space.100" alignBlock="center" shouldWrap>
+            <Lozenge appearance={r.agree ? 'success' : 'removed'}>{r.agree ? 'Match' : 'Differs'}</Lozenge>
+            {r.url ? (
+              <Link href={r.url} openNewTab>
+                Open the search
+              </Link>
+            ) : null}
+          </Inline>
           {!r.agree && r.explain ? (
             <Text size="small" color="color.text.subtle">
               {r.explain}
             </Text>
           ) : null}
-        </Inline>
+        </Stack>
       ))}
       {summary.skipped.map((k) => (
         <Text key={k.label} size="small" color="color.text.subtle">
