@@ -48,6 +48,8 @@ import {
 } from './copy';
 import type { ApiError, ApiResult, PanelState, PeriodChoice, PeriodForm, ProfileOption, SpaceOption } from './copy';
 import { SampleLoader } from './sample-loader';
+import { MeasuresSection } from './measures';
+import { likelyNeedsNudge } from './measures-copy';
 
 // ---------------------------------------------------------------------------
 // Plumbing
@@ -608,6 +610,8 @@ const App = () => {
           })
         )}
       </Stack>
+
+      <MeasuresSection epicKey={epicKey} call={call} likelyNudge={likelyNeedsNudge(state.readiness)} onChanged={load} />
     </Stack>
   );
 };

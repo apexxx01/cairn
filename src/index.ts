@@ -13,9 +13,13 @@ import {
   createGapTask,
   fillSampleGap,
   getHome,
+  getMeasures,
   getState,
   listSpaces,
+  previewMeasure,
+  resetMeasure,
   runProof,
+  setMeasure,
   setupGrant,
   whatsMissing,
 } from './service';
@@ -74,6 +78,12 @@ function epicKeyOf(req: Req): string {
 function pageIdOf(req: Req): string {
   const id = req.context?.extension?.content?.id ?? str(req.payload?.pageId);
   if (!id) throw new CairnError('invalid_input', 400, 'No page', 'Open Report CI from a Confluence page.');
+  return id;
+}
+
+function measureIdOf(req: Req): string {
+  const id = str(req.payload?.metricId);
+  if (!id) throw new CairnError('invalid_input', 400, 'No measure', 'Pick the measure to change.');
   return id;
 }
 
@@ -153,6 +163,14 @@ export const handlers: Record<string, Handler> = {
   fillSampleGap: async (req) => ({ ...(await fillSampleGap(epicKeyOf(req))) }),
 
   listSpaces: async () => ({ ...(await listSpaces()) }),
+
+  getMeasures: async (req) => ({ ...(await getMeasures(epicKeyOf(req))) }),
+
+  previewMeasure: async (req) => ({ ...(await previewMeasure(epicKeyOf(req), measureIdOf(req), req.payload?.source)) }),
+
+  setMeasure: async (req) => ({ ...(await setMeasure(epicKeyOf(req), measureIdOf(req), req.payload?.source)) }),
+
+  resetMeasure: async (req) => ({ ...(await resetMeasure(epicKeyOf(req), measureIdOf(req))) }),
 };
 
 const definitions = new Resolver();
