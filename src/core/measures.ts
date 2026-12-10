@@ -401,13 +401,12 @@ export function suggestMappings(input: SuggestInput): Record<string, Suggestion[
       }
     } else {
       for (const sel of selectors) {
-        candidates.push({
-          source: { kind: tsrc.kind, filter: base(sel.filter, tf.statusCategories), windowOn: tsrc.windowOn } as SelectingSource,
-          quality: sel.quality,
-          reason: sel.reason,
-        });
-        // The usual status rule can find nothing on a board that never moves work to Done.
-        if ((tf.statusCategories?.length ?? 0) > 0) {
+        const strict = { kind: tsrc.kind, filter: base(sel.filter, tf.statusCategories), windowOn: tsrc.windowOn } as SelectingSource;
+        candidates.push({ source: strict, quality: sel.quality, reason: sel.reason });
+        // Only when the usual status rule finds nothing (a board that never moves work to Done) is it worth
+        // offering the same selector in any status.
+        const strictOk = evaluate({ id: def.id, label: def.label, source: strict }, id, ctx).status === 'ok';
+        if (!strictOk && (tf.statusCategories?.length ?? 0) > 0) {
           candidates.push({
             source: {
               kind: tsrc.kind,

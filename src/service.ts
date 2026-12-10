@@ -960,7 +960,7 @@ function previewOf(def: MetricDef, metricId: string, prep: Prep): MeasurePreview
 
 function checkedSource(source: unknown, scan: EpicScan): MetricSource {
   const v = validateSource(source, scan, libraryValidation());
-  if (!v.ok) throw new CairnError('invalid_input', 400, v.message, v.message);
+  if (!v.ok) throw new CairnError('invalid_input', 400, v.message, 'Change the choices above, then press Preview again.');
   return v.source;
 }
 
@@ -1000,7 +1000,8 @@ export async function getMeasures(epicKey: string) {
       source: def.source,
       evidenceUrl: result.evidence.url,
       evidenceJql: result.evidence.jql,
-      suggestions: suggestions[id] ?? [],
+      // Only measures that need help get suggestions: offering alternatives to a number that already works is noise.
+      suggestions: result.status === 'missing' ? (suggestions[id] ?? []) : [],
       isCustom: !lib || !sameSource(def.source, lib.source),
     });
   }

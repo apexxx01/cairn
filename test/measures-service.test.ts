@@ -208,6 +208,14 @@ describe('getMeasures', () => {
     }
   });
 
+  it('keeps quiet about measures that already work: no suggestions on the sample board', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const r = await service.getMeasures(EPIC);
+    for (const row of r.measures.filter((x) => x.status === 'ok')) expect(row.suggestions).toEqual([]);
+    // The red hero line gets no chip either: nothing on the board is an honest reading-level gain.
+    expect(r.measures.find((x) => x.id === 'reading_level_gains')!.suggestions).toEqual([]);
+  });
+
   it('refuses an epic that has no set-up', async () => {
     await expect(service.getMeasures(EPIC)).rejects.toMatchObject({ code: 'no_grant' });
   });
