@@ -224,6 +224,8 @@ export interface ReportModel {
   unclassified: Unclassified;
   /** Stable hash of (metricId, value) pairs: equal hash => numbers unchanged. */
   fingerprint: string;
+  /** True when the epic is Cairn's sample data; the page then says so. */
+  isSample?: boolean;
 }
 
 // ---------------------------------------------------------------------------

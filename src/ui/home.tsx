@@ -46,7 +46,7 @@ function GrantCard({ grant }: { grant: HomeGrantInfo }) {
               <Heading size="small" as="h3">
                 {grant.programmeName}
               </Heading>
-              {grant.sample ? <Lozenge appearance="discovery">Sample programme</Lozenge> : null}
+              {grant.sample ? <Lozenge appearance="discovery">Sample program</Lozenge> : null}
             </Inline>
             <Text size="small" color="color.text.subtlest">
               {grantSummary(grant)}

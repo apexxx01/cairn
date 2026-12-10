@@ -96,6 +96,16 @@ describe('core end to end on the sample programme', () => {
       expect(ok).toBe(true);
     });
 
+    it(`marks a ${profile.id} report built from sample data, stays schema-valid and Report CI still passes`, () => {
+      const { model } = ledger(profile.id, base);
+      const sample = { ...model, isSample: true };
+      const adf = toAdf(sample, { siteBaseUrl: SITE });
+      expect(JSON.stringify(adf)).toContain('Sample data. ');
+      expect(JSON.stringify(toAdf(model, { siteBaseUrl: SITE }))).not.toContain('Sample data. ');
+      expect(validate(adf)).toBe(true);
+      expect(check({ pageAdf: adf, ledger: sample, checkedAt: NOW }).status).toBe('pass');
+    });
+
     it(`Report CI passes on the untouched ${profile.id} page and catches a typed-over number`, () => {
       const { model } = ledger(profile.id, base);
       const adf = toAdf(model, { siteBaseUrl: SITE });

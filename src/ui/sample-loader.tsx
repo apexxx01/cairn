@@ -256,7 +256,7 @@ export function SampleLoader(props: SampleLoaderProps) {
   if (job && jobIsActive(job)) {
     return (
       <Stack space="space.100">
-        <ProgressBar value={jobProgressValue(job)} ariaLabel="Sample programme progress" />
+        <ProgressBar value={jobProgressValue(job)} ariaLabel="Sample program progress" />
         <Inline space="space.100" alignBlock="center">
           <Spinner size="small" label="Loading the sample" />
           <Text weight="bold">{jobProgressText(job)}</Text>

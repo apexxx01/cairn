@@ -421,7 +421,7 @@ const App = () => {
             <Heading size="medium" as="h2">
               {grant.programmeName}
             </Heading>
-            {state.isSample ? <Lozenge appearance="discovery">Sample programme</Lozenge> : null}
+            {state.isSample ? <Lozenge appearance="discovery">Sample program</Lozenge> : null}
           </Inline>
           <Text size="small" color="color.text.subtlest">
             Funder reports, built from the work in this epic

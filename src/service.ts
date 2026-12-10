@@ -580,8 +580,8 @@ export async function buildReport(epicKey: string, funderId: string, spaceId?: s
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
   requireFunder(grant, funderId);
-  const [prep, link, settings] = await Promise.all([prepare(key, grant), getReportLink(key, funderId), getSettings()]);
-  const model = ledgerFor(prep, funderId);
+  const [prep, link, settings, epic] = await Promise.all([prepare(key, grant), getReportLink(key, funderId), getSettings(), getEpic(key)]);
+  const model: ReportModel = { ...ledgerFor(prep, funderId), ...(epic.labels.includes(SAMPLE_EPIC_LABEL) ? { isSample: true } : {}) };
 
   // The remembered default space is in Forge storage, which Jira and Confluence do not share. A build started from
   // Confluence (Rovo chat) would not see it, so fall back to where this epic's other reports already live.

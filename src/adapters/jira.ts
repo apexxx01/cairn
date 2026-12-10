@@ -245,7 +245,7 @@ export async function ensureParticipantsField(): Promise<string | null> {
   }
   const body = {
     name: PARTICIPANTS_FIELD,
-    description: 'Number of people reached by this item. Created by Cairn; used for "children enrolled" style totals.',
+    description: 'Number of people reached by this item. Created by Cairn; used for "children enrolled" style totals. Also used by Cairn\'s sample data.',
     type: FLOAT_TYPE,
     searcherKey: NUMBER_SEARCHER,
   };
