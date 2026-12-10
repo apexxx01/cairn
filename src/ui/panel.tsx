@@ -600,7 +600,7 @@ const App = () => {
                   {state.isSample ? (
                     <Inline space="space.100" alignBlock="center" shouldWrap>
                       <Button appearance="subtle" isDisabled={filling} onClick={() => void fillGap()}>
-                        Sample only: log the assessments as Amara
+                        Sample only: fill this gap
                       </Button>
                       {filling ? <Spinner size="small" label="Logging the sample assessments" /> : null}
                     </Inline>
