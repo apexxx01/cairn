@@ -112,6 +112,11 @@ describe('describeSource', () => {
 });
 
 describe('scanEpic', () => {
+  it('lists a number field once: the raw id copy of a named field is not a second option', () => {
+    const s = scanEpic([issue({ fields: { customfield_10844: 5, Participants: 5 } }), issue({ fields: { customfield_10844: 8, Participants: 8 } })]);
+    expect(s.numericFields).toEqual([{ field: 'Participants', count: 2 }]);
+  });
+
   it('counts labels, types and numeric fields, most common first, ties by name', () => {
     const issues = [
       issue({ labels: ['b', 'a'], type: 'Task', fields: { Pupils: 3, Note: 'x', Empty: null } }),

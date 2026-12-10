@@ -78,7 +78,7 @@ function ChangeMeasure(props: {
   initial: MetricSource;
   call: CallFn;
   onClose: () => void;
-  onSaved: (row: MeasureRowView, saved: SavedView) => void;
+  onSaved: (row: MeasureRowView, saved: SavedView, wasReset?: boolean) => void;
 }) {
   const { row, scan, call } = props;
   const [form, setForm] = useState<MeasureForm>(() => sourceToForm(props.initial));
@@ -121,7 +121,7 @@ function ChangeMeasure(props: {
     setSaving(false);
     if (!res.ok) return setError(res.error);
     const { ok: _ok, ...rest } = res;
-    props.onSaved(row, rest as SavedView);
+    props.onSaved(row, rest as SavedView, true);
   };
 
   const typeOpts = typeChoices(scan, form.types);
@@ -343,9 +343,9 @@ export function MeasuresSection(props: {
   const chips = nudge ? nudgeChips(rows) : [];
   const editingRow = editing ? rows.find((r) => r.id === editing.id) : undefined;
 
-  const saved = (row: MeasureRowView, result: SavedView) => {
+  const saved = (row: MeasureRowView, result: SavedView, wasReset = false) => {
     setEditing(null);
-    setNotice(savedText(row.label, result));
+    setNotice(savedText(row.label, result, wasReset));
     void load();
     void props.onChanged();
   };

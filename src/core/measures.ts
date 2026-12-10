@@ -155,6 +155,8 @@ export function scanEpic(issues: IssueLite[]): EpicScan {
     labels.push(...uniq(i.labels));
     if (i.type) types.push(i.type);
     for (const [name, v] of Object.entries(i.fields)) {
+      // The adapter stores each value under its raw id and again under its name; list only the name.
+      if (/^customfield_\d+$/.test(name)) continue;
       if (typeof v === 'number' && Number.isFinite(v)) fields.push(name);
     }
   }

@@ -96,11 +96,16 @@ function lowerFirst(s: string): string {
 }
 
 /** After Save or Reset: the new number, then what to do about reports that were already built. */
-export function savedText(label: string, saved: Pick<SavedView, 'status' | 'value' | 'unit' | 'reason' | 'reportsToRefresh' | 'note'>): string {
+export function savedText(
+  label: string,
+  saved: Pick<SavedView, 'status' | 'value' | 'unit' | 'reason' | 'reportsToRefresh' | 'note'>,
+  wasReset = false,
+): string {
+  const lead = wasReset ? `${label} is back to Cairn's default and` : label;
   const now =
     saved.status === 'ok' && saved.value !== null
-      ? `${label} now reads ${valueWithUnit(saved.value, saved.unit)}.`
-      : `${label} now shows as missing: ${lowerFirst(reasonText(saved.reason))}.`;
+      ? `${lead} now reads ${valueWithUnit(saved.value, saved.unit)}.`
+      : `${lead} now shows as missing: ${lowerFirst(reasonText(saved.reason))}.`;
   const next = saved.reportsToRefresh.length > 0 ? saved.note : 'The next report you build will use it.';
   return `${now} ${next}`;
 }

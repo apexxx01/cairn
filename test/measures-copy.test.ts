@@ -230,3 +230,10 @@ describe('form choices', () => {
     expect(HOW_OPTIONS.map((o) => o.value)).toEqual(['count', 'field', 'people', 'manual']);
   });
 });
+
+describe('savedText after a reset', () => {
+  it('says the measure is back to the default instead of reading like a save', () => {
+    const t = savedText('Sessions delivered', { status: 'ok', value: 15, unit: 'sessions', reason: null, reportsToRefresh: [], note: '' } as never, true);
+    expect(t).toBe("Sessions delivered is back to Cairn's default and now reads 15 sessions. The next report you build will use it.");
+  });
+});
