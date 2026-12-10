@@ -17,6 +17,7 @@ import type {
 import { check } from './core/ci';
 import { evaluate, unclassified as unclassifiedOf } from './core/engine';
 import { localDate, resolvePeriod } from './core/period';
+import { compareKeys, summarize, type ProofRow, type ProofSummary } from './core/proof';
 import { PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
 import { toAdf } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
@@ -36,6 +37,7 @@ import {
   getEpic,
   getIssueBrief,
   listCreatableProjects,
+  runJqlKeys,
   siteBaseUrl,
   transitionToCategory,
   userDisplayName,
@@ -852,4 +854,47 @@ export async function fillSampleGap(epicKey: string) {
 export async function listSpaces() {
   const spaces = await listSpacesAdapter();
   return { spaces: spaces.map((s) => ({ id: s.id, key: s.key, name: s.name })) };
+}
+
+// ---------------------------------------------------------------------------
+// runProof: ask Jira's own search to reproduce every number
+// ---------------------------------------------------------------------------
+
+export async function runProof(epicKey: string): Promise<{ rows: ProofRow[]; summary: ProofSummary; ranAt: string }> {
+  const key = assertIssueKey(epicKey);
+  const grant = requireGrant(await getGrant(key), key);
+  const prep = await prepare(key, grant);
+  const ids = [...new Set(grant.funderIds.flatMap((f) => profileMetricIds(requireFunder(grant, f))))];
+  const skipped: ProofSummary['skipped'] = [];
+  const jobs: Array<{ metricId: string; label: string; jql: string; url: string | null; keys: string[]; truncated: boolean }> = [];
+  for (const id of ids) {
+    const def = grant.metrics[id];
+    if (!def) continue;
+    const r = evaluate(def, id, prep.ctx, grant.manual[id]);
+    if (!r.evidence.jql) {
+      skipped.push({ metricId: id, label: def.label, why: 'Entered by hand, so there is no Jira search to compare.' });
+      continue;
+    }
+    // A zero match is reported as "missing", but Jira's search still runs and should also return nothing.
+    jobs.push({
+      metricId: id,
+      label: def.label,
+      jql: r.evidence.jql,
+      url: r.evidence.url,
+      keys: r.evidence.issueKeys,
+      truncated: r.evidence.truncated,
+    });
+  }
+  const rows: ProofRow[] = [];
+  let next = 0;
+  const worker = async (): Promise<void> => {
+    while (next < jobs.length) {
+      const j = jobs[next++] as (typeof jobs)[number];
+      const jiraKeys = await runJqlKeys(j.jql);
+      rows.push(compareKeys({ metricId: j.metricId, label: j.label, cairnKeys: j.keys, truncated: j.truncated, jiraKeys, jql: j.jql, url: j.url }));
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, jobs.length) }, worker));
+  rows.sort((a, b) => ids.indexOf(a.metricId) - ids.indexOf(b.metricId));
+  return { rows, summary: summarize(rows, skipped), ranAt: nowIso() };
 }

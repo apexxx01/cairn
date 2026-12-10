@@ -239,6 +239,8 @@ const App = () => {
   const [spaceId, setSpaceId] = useState<string>('');
   const [lastSpace, setLastSpace] = useIssueProperty<string>('cairn.lastSpaceId', '');
   const [building, setBuilding] = useState<string | null>(null);
+  const [proof, setProof] = useState<ProofView | null>(null);
+  const [proving, setProving] = useState(false);
   const [asking, setAsking] = useState<string | null>(null);
   // Who the user picked to log each missing measure (accountId), before the task exists.
   const [pickedOwner, setPickedOwner] = useState<Record<string, string>>({});
@@ -315,6 +317,15 @@ const App = () => {
     void setLastSpace(spaceId);
     setNotice({ text: 'Report is ready.', href: res.pageUrl, linkText: 'Open it' });
     await load();
+  };
+
+  const prove = async () => {
+    setProving(true);
+    setActionError(null);
+    const res = await call<ProofView>('runProof', { epicKey });
+    setProving(false);
+    if (!res.ok) return setActionError({ error: res.error, retry: () => void prove() });
+    setProof({ rows: res.rows, summary: res.summary });
   };
 
   const askToLog = async (funderId: string, metricId: string) => {
@@ -515,6 +526,16 @@ const App = () => {
       </Stack>
 
       <Stack space="space.100">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Button appearance="subtle" isDisabled={proving} onClick={() => void prove()}>
+            {proof ? 'Check against Jira again' : 'Check these numbers against Jira'}
+          </Button>
+          {proving ? <Spinner size="small" label="Asking Jira" /> : null}
+        </Inline>
+        {proof ? <ProofResult proof={proof} /> : null}
+      </Stack>
+
+      <Stack space="space.100">
         <Heading size="small" as="h3">
           {gapsHeading(gaps.length)}
         </Heading>
@@ -587,6 +608,61 @@ const App = () => {
           })
         )}
       </Stack>
+    </Stack>
+  );
+};
+
+interface ProofView {
+  rows: Array<{
+    metricId: string;
+    label: string;
+    cairnCount: number;
+    jiraCount: number;
+    agree: boolean;
+    jql: string;
+    url: string | null;
+    explain?: string;
+  }>;
+  summary: { checked: number; agree: number; disagree: number; skipped: Array<{ label: string; why: string }> };
+}
+
+const ProofResult = ({ proof }: { proof: ProofView }) => {
+  const { summary } = proof;
+  const allAgree = summary.checked > 0 && summary.disagree === 0;
+  return (
+    <Stack space="space.075">
+      <SectionMessage appearance={allAgree ? 'success' : summary.checked === 0 ? 'information' : 'warning'}>
+        <Text>
+          {summary.checked === 0
+            ? 'Nothing to check yet: no number here comes from Jira work.'
+            : allAgree
+              ? `Jira's own search agrees with all ${summary.checked} numbers.`
+              : `Jira's own search agrees with ${summary.agree} of ${summary.checked} numbers.`}
+        </Text>
+      </SectionMessage>
+      {proof.rows.map((r) => (
+        <Inline key={r.metricId} space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={r.agree ? 'success' : 'removed'}>{r.agree ? 'Match' : 'Differs'}</Lozenge>
+          <Text>
+            {r.label}: Cairn {r.cairnCount}, Jira {r.jiraCount}
+          </Text>
+          {r.url ? (
+            <Link href={r.url} openNewTab>
+              Open the search
+            </Link>
+          ) : null}
+          {!r.agree && r.explain ? (
+            <Text size="small" color="color.text.subtle">
+              {r.explain}
+            </Text>
+          ) : null}
+        </Inline>
+      ))}
+      {summary.skipped.map((k) => (
+        <Text key={k.label} size="small" color="color.text.subtle">
+          {k.label}: {k.why}
+        </Text>
+      ))}
     </Stack>
   );
 };

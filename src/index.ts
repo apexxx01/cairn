@@ -5,6 +5,7 @@
  */
 import Resolver from '@forge/resolver';
 import { CairnError, isCairnError } from './adapters/errors';
+import { explainRow } from './core/proof';
 import { getSampleJob, resumeSample, startSample } from './sampleJob';
 import {
   buildReport,
@@ -14,6 +15,7 @@ import {
   getHome,
   getState,
   listSpaces,
+  runProof,
   setupGrant,
   whatsMissing,
 } from './service';
@@ -99,6 +101,11 @@ export const handlers: Record<string, Handler> = {
       title: r.model.title,
       readiness: { pct: readiness.pct, requiredOk: readiness.requiredOk, requiredTotal: readiness.requiredTotal },
     };
+  },
+
+  runProof: async (req) => {
+    const r = await runProof(epicKeyOf(req));
+    return { ...r, rows: r.rows.map((row) => ({ ...row, explain: explainRow(row) })) };
   },
 
   whatsMissing: async (req) => ({ ...(await whatsMissing(epicKeyOf(req), str(req.payload?.funderId))) }),

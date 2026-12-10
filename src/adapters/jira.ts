@@ -82,6 +82,12 @@ async function searchJql(jql: string, fields: string[], as: As = 'user', propert
   return out;
 }
 
+/** The issue keys Jira's own search returns for a JQL string (run as the current user). Used by Run proof. */
+export async function runJqlKeys(jql: string): Promise<string[]> {
+  const rows = await searchJql(jql, ['summary']);
+  return rows.map((r) => String(r.key));
+}
+
 function statusCategory(raw: unknown): StatusCategory {
   return raw === 'done' || raw === 'indeterminate' ? raw : 'new';
 }
