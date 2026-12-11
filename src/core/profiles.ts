@@ -277,10 +277,12 @@ export function defaultGrantConfig(input: {
   funderIds: string[];
   period: PeriodSpec;
   nowIso: IsoDateTime;
+  /** Funders the user added themselves (see customFunders.ts); looked up after the built-in ones. */
+  extraProfiles?: readonly FunderProfile[];
 }): GrantConfig {
   const metrics: Record<string, MetricDef> = {};
   for (const fid of input.funderIds) {
-    const profile = getProfile(fid);
+    const profile = getProfile(fid) ?? input.extraProfiles?.find((p) => p.id === fid);
     if (!profile) throw new Error(`Unknown funder profile: ${fid}`);
     for (const mid of profileMetricIds(profile)) {
       const def = METRIC_LIBRARY[mid];
