@@ -107,3 +107,13 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - JUDGES.md: Add-a-funder is now its own optional step 7 (Edit on the card, then Add a funder).
 - GitHub CI green on recent main commits.
 - Still blocked on Apex: testers (outreach), partner verification status, Rovo trial go-time, Opus session for story/video script.
+
+## 12 Dec (night): plain evidence, sample coherence, Open in Jira merged (b729967 + docs), dev-deployed
+- README first screen rewritten (b961f55): 250-vs-214 production image first, video link placeholder (https://example.invalid/replace-with-video-link, MUST be replaced before submission), why-not-native table (native column worded "as far as we found, Dec 2026"), Add a funder, install steps; limits moved below the first screen. IMPACT.md and JUDGES.md updated for Add a funder.
+- Plain-English evidence: one source, src/core/evidenceText.ts. Example: "4 issues labeled partner-school were marked Done between 1 Oct and 31 Dec 2026." Figures, JQL and Report CI unchanged. Live on dev.
+- Sample: new sample loads five "Volunteer tutor active this term" roster tasks (label volunteer-active) and a sample-only measure counts them, so tutors read 5, not 1. No built-in profile changed; golden test test/golden/real-epic.json proves a real epic is byte-identical. Side effect: Progress summary on the sample changes (work completed 44 to 49, work added 56 to 61). An already-loaded sample is NOT upgraded: delete it and load again (not yet verified live; the judge site sample must be reloaded after the production deploy).
+- Open in Jira links on Report CI rows, Run proof rows, Measures list/preview and epic-card gap rows (src/core/jiraLink.ts). Live on dev: clicked the first Report CI link, Jira's issue navigator opened with the exact query and 11 issues.
+- 852 tests (was 751), tsc clean, forge lint clean.
+- NOT done yet (blocked): production deploy (needs Apex's yes), then reload the sample on cairn-judge-test, reshoot the six production screenshots, the non-admin Rovo test, re-run of the Opus judge, JUDGE_GAPS.md update.
+- Rovo non-admin test blockers: cairn-judge-test has no Ask Rovo in the top bar (Teamwork Collection trial not started) and there is no second, non-admin user on that site.
+- VIDEO_OPENING_SHOTLIST.md (outside the repo, /Users/shridhar/Projects/codegeist/) has the 15-second opening.

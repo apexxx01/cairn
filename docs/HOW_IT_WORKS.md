@@ -2,7 +2,7 @@
 
 Cairn turns the Jira work under a program epic into a funder report on a Confluence page, and keeps every number on that page traceable and checkable. This page says what the code does, what it deliberately does not do, and where each claim is proven.
 
-Status words used below: **TESTED** means a test in `test/` asserts it (751 tests pass, `npm test`). **LIVE** means it was exercised on the development demo site and is recorded in `receipts.json`, the build log and the screenshots in `docs/screenshots/` (10 to 11 Dec 2026). **ASSUMED** means neither: it follows from the code but nobody has seen it run on a real site.
+Status words used below: **TESTED** means a test in `test/` asserts it (852 tests pass, `npm test`). **LIVE** means it was exercised on the development demo site and is recorded in `receipts.json`, the build log and the screenshots in `docs/screenshots/` (10 to 11 Dec 2026). **ASSUMED** means neither: it follows from the code but nobody has seen it run on a real site.
 
 ## 1. The core rule: code counts, nothing else does
 
@@ -15,7 +15,7 @@ A measure is a `MetricSource` (`src/core/contracts.ts`): count, field aggregate 
 - `selectIssues()` picks the issues in memory: direct children of the epic, matching the filter (types, status categories, labels any/all), and inside the period window (created or resolved, in the site timezone).
 - `jqlFor()` writes the JQL that selects the same issues.
 - Both read the same `IssueFilter`, and the file header documents the selection rule they share. Empty filter arrays mean "no condition" in both, because JQL `in ()` is a syntax error.
-- Every result carries `evidence = { jql, url, issueKeys, truncated, note }`. The report links the number to `.../issues/?jql=...`, so a funder or auditor clicks and sees the issues in Jira's own search.
+- Every result carries `evidence = { jql, url, issueKeys, truncated, note }`. The report links the number to `.../issues/?jql=...`, so a funder or auditor clicks and sees the issues in Jira's own search. The `note` is a plain sentence that states every filter the count used (label, status, date field and range, and anything skipped), written in `src/core/evidenceText.ts`: for example "4 issues labeled partner-school were marked Done between 1 Oct and 31 Dec 2026." Every figure result in the UI (Report CI rows, Run proof rows, the Measures list, gap rows) carries an "Open in Jira" link built by one helper, `src/core/jiraLink.ts`, from the same JQL the engine selected with. TESTED: `test/evidence-text.test.ts`, `test/jira-link.test.ts`. LIVE on the development site (12 Dec 2026): the link opened Jira's issue navigator on the same query and showed 11 issues, matching the evidence sentence "10 of the 11 issues ... 1 had no number".
 - `issueKeys` is capped at 200 (`EVIDENCE_KEY_CAP`) and sorted by issue number. When it is cut, `truncated` is true and the value is still computed from every issue.
 
 Proof that the two agree: a property test in `test/engine.test.ts` (`property: evaluate() selects exactly what an independent reference selects`) generates random boards and filters and compares value and evidence keys with a separate reference selection. Run proof (section 5) re-checks this against real Jira.
