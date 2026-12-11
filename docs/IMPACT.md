@@ -10,7 +10,7 @@
 
 Tendai is the only grant writer at a 12-person literacy charity. Her colleague Amara coordinates the field work. Their tutoring, school partnerships and workshops are all tracked as Jira work under one program epic. Several funders want a report on that work, each in its own shape, with different labels for much the same figures.
 
-Cairn ships three funder formats today: a foundation's quarterly report, a city council report and a plain progress summary. The Measures editor adapts what any of them counts to a board's own labels and fields. The "seven funders" in the pitch is the situation Cairn is built for, not something it ships seven formats for.
+Cairn ships three funder formats today: a foundation's quarterly report, a city council report and a plain progress summary. "Add a funder" lets a team define any other funder (its figures, its wording, its written questions), and the Measures editor adapts what any funder counts to a board's own labels and fields. The "seven funders" in the pitch is the situation Cairn is built for: three ship, the rest are added by the team in a few minutes each (ESTIMATE; not timed with a real user).
 
 ## Before and after, one report
 
@@ -48,7 +48,7 @@ Measured speed of the app itself, so the tool does not become the bottleneck (ME
 ## Honest limits
 
 - No real-world adoption has been measured. There are no users, no pilots and no funder feedback to cite.
-- Three funder formats ship. Anything more is configuration through the Measures editor, not a new format.
+- Three funder formats ship. Any other funder is added by the team through "Add a funder" (pick figures from Cairn's measure list, set the funder's wording, add written questions); the Measures editor changes what a measure counts. Figures outside the measure list can't be added.
 - Cairn counts only direct children of the epic. Subtasks appear under "Work not counted".
 - Verified on one development site and one sample program. Team-managed projects, other tenants and several account types were not tested (`receipts.json` `notYetRun`).
 - Sample data demonstrates the mechanism. The figures it produces say nothing about any real program.

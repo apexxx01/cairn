@@ -2,30 +2,53 @@
 
 **Stop retyping your work into funder reports.** Every number traced to the Jira work behind it.
 
-Cairn is a Forge app for Jira and Confluence. A nonprofit's program team already tracks its work in Jira. Cairn turns that work into reports for each of its funders, in each funder's own format, and links every number back to the issues that produced it.
+![Someone typed 250 over Jira's 214 on a Confluence report. Report CI flags that one figure and says the other seven match Jira.](docs/screenshots/report-ci-flags-typed-250-vs-jira-214-production.jpg)
+
+*Report CI on a hand-edited report: the page says 250 children, Jira says 214, and the other seven numbers match. Production build, fictional "Reading Buddies" sample data.*
+
+**Demo video (3 minutes):** [VIDEO LINK GOES HERE](https://example.invalid/replace-with-video-link)
 
 > Built for Atlassian Codegeist 2026 · Category: Apps for Specialized Industries (nonprofit)
 
+## Why not a Jira macro or a Rovo summary?
+
+Jira and Confluence already show live counts, and Rovo can summarize issues in prose. Cairn does the part that sits between a team's tracked work and a funder's report form: it builds the funder's own format, traces each number to the Jira search behind it, and checks the finished page.
+
+| | Jira gadgets and the Confluence Jira macro | Rovo summary | Cairn |
+|---|---|---|---|
+| Live counts or lists of issues | Yes | Prose written by a model, not a count | Yes, each number links to its Jira search |
+| A page in one funder's own format and wording | Not what they are for | Not what it is for | Yes (three built in, plus "Add a funder") |
+| Shows what the funder asks for that Jira can't back yet | No | No | Yes: a red "Missing" line, one click to a Jira task |
+| Catches a hand-typed number that disagrees with Jira | No | No | Yes: Report CI, tested on a live site |
+
+The two left columns reflect what we found in Jira, Confluence and Rovo in December 2026. If you know a native feature that does one of these, tell us and we will correct the table. The Cairn column is covered by the tests in `test/` and the live runs in `receipts.json`.
+
+## Add a funder
+
+Report to a funder that isn't on the list? On the epic's Cairn card, click **Edit**, then **Add a funder**: name it, pick the figures it asks for from Cairn's measure list, use the funder's own wording for each, mark which ones it requires, and add its written questions. It builds, refreshes and is checked like the built-in funders. Three funders ship (a foundation's quarterly report, a city council report, a plain progress summary).
+
+## Install and try it
+
+1. Install Cairn on a Jira and Confluence site (judges: the install link and exact steps are in [JUDGES.md](JUDGES.md)).
+2. Open **Apps, then Cairn** and click **Try it with a sample program**. It creates a made-up literacy program ("Reading Buddies") in its own Jira project. Sample data is labeled wherever it appears.
+3. Open the program's epic, expand **Cairn** in the right-hand sidebar, pick a funder and click **Build report**.
+4. Edit a number on the Confluence page, then open **Report CI** under the page title.
+
+On an existing epic, the **Progress summary** profile applies generic measures (work added, still open, completed, people involved) from the work alone, with no labels or conventions needed.
+
 ## Meet Tendai
 
-Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Seven funders each want a different report, so report season means retyping the same numbers seven ways, and that time comes out of tutoring.
-
-## The problem
-
-A small charity running a literacy program might report to seven funders, each wanting a different format. The program manager, often the only grant writer, retypes the same numbers into every report, and a typo on page 9 quietly disagrees with page 2. Nothing on the page shows where a figure came from, so a reader has to ask.
-
-The story is about seven funders. Three funder formats ship with the sample: a foundation's quarterly report, a city council report and a plain progress summary. The Measures editor changes what a measure counts (see "Adjustable to your board" below).
+Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Seven funders each want a different report, so report season means retyping the same numbers seven ways, and that time comes out of tutoring. A typo on page 9 quietly disagrees with page 2, and nothing on the page shows where a figure came from, so a reader has to ask.
 
 ## What Cairn does
 
-- **Builds the report from the work.** Open the program epic, pick a funder, click Build. Cairn creates the report as a Confluence page in that funder's format.
-- **Traces every number.** Each figure links to the Jira search that reproduces it. The charity's own staff, and anyone given Jira access, can check it in one click. Funders usually have no Jira access, so the report itself also carries an evidence line for each figure (how many Jira issues it was counted from, or "Entered by hand").
+- **Builds the report from the work.** Open the program epic, pick a funder, click Build. Cairn creates the report as a Confluence page in that funder's format, ending with a copy-ready list of answers and an evidence appendix.
+- **Traces every number.** Each figure links to the Jira search that reproduces it. The charity's own staff, and anyone given Jira access, can check it in one click. Funders usually have no Jira access, so the report itself also carries a plain-English evidence line for each figure (what was counted and how, or "Entered by hand").
 - **Shows gaps instead of guessing.** When a funder asks for something the team doesn't track yet, the line is red ("Missing: reading-level gains"). One click turns it into a Jira task for the person who can fill it, and the line turns green once they do.
-- **Report CI, a spell-check for numbers** (the number check: it re-reads the page and compares every figure with Jira). Reports get edited by hand. Cairn's check on the Confluence page compares every number on the page with Jira and flags the one that drifted: "Children enrolled says 250, Jira says 214."
-- **Checks its two ways of counting against each other.** "Check these numbers against Jira" (Run proof) re-runs every measure's search in Jira itself and compares the issues it returns with the ones Cairn counted in code. They are two implementations of one rule, so this catches disagreements between them. It is not an independent audit, and it can't tell whether the rule is the one a funder meant. A mismatch is named, not hidden.
-- **Adjustable to your board, within limits.** In Measures you can point a number at your own labels, issue types, statuses (done, open or any) and a number field (summed, averaged or maximum), and choose which date puts an item in the period. You get a live preview and one-click suggestions Cairn works out from the epic's own work. Other Jira fields (components, priority, custom text or select fields) can't be mapped today. Numbers Jira can't count, like a CRM export, can be typed in; the report labels them as entered by hand, by whom and when, not from Jira.
+- **Report CI, a spell-check for numbers** (it re-reads the page and compares every figure with Jira). Reports get edited by hand. Cairn's check on the Confluence page flags the one that drifted: "Children enrolled says 250, Jira says 214."
+- **Adjustable to your board, within limits.** In Measures you can point a number at your own labels, issue types, statuses and a number field, and choose which date puts an item in the period, with a live preview. Numbers Jira can't count, like a CRM export, can be typed in; the report labels them as entered by hand, by whom and when.
 - **Handles messy boards honestly.** Work that no measure counts is listed under "Work not counted", never silently included.
-- **Rovo drafts, code checks.** Ask Cairn in Rovo to build a report, explain what's missing for a funder, or draft the story of change. The draft may only use figures Cairn returns, and it leaves a gap where a real example belongs. Paste it into the page and Report CI reads the written answers too: a figure Jira doesn't back is flagged ("says 230 children; Jira backs 214"). Limit: it only reads digits followed by a unit word the report uses ("230 children"), matched per unit; numbers written as words, dates and percentages aren't checked.
+- **Rovo drafts, code checks.** Ask Cairn in Rovo to build a report, explain what's missing for a funder, or draft the story of change. The draft may only use figures Cairn returns, and it leaves a gap where a real example belongs.
 
 ## How it works
 
@@ -45,17 +68,19 @@ Report model ──► Confluence page (ADF, schema-validated)
 - `src/core/`: pure, framework-free logic. Period resolution, the metric engine, funder profiles, the report model, the ADF renderer and the Report CI checker.
 - `src/adapters/`: Jira, Confluence (v2 pages API), Forge storage and the queue.
 - `src/service.ts`, `src/index.ts`, `src/actions.ts`: app verbs, the UI resolver and the Rovo actions.
-- `src/ui/`: UI Kit surfaces. The Grant card in the epic sidebar, the Report CI byline on Confluence pages, and the Cairn home page.
+- `src/ui/`: UI Kit surfaces. The Cairn card in the epic sidebar, the Report CI byline on Confluence pages, and the Cairn home page.
 
-Funder profiles are plain data (`src/core/profiles.ts`). Each one lists the measures and narrative sections a funder asks for, in that funder's wording and order.
+Funder profiles are plain data (`src/core/profiles.ts`). Each one lists the measures and narrative sections a funder asks for, in that funder's wording and order. More in [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md).
 
-## Trying it
+## Limits and what is not proven
 
-1. Install Cairn on a Jira + Confluence site.
-2. Open **Apps → Cairn** and click **Load the sample program**. This creates a fictional literacy program ("Reading Buddies") in its own project. Sample data is clearly labeled.
-3. Open the program epic, find the **Cairn** panel in the right-hand sidebar, pick a funder, and click **Build**.
-
-On an existing epic, the **Progress summary** profile applies generic measures (work added, still open, completed, people involved) from the work alone, with no labels or conventions needed. Cairn has only been run on company-managed projects so far; team-managed projects are untested.
+- **No real users yet.** Tendai is fictional. The impact figures in [docs/IMPACT.md](docs/IMPACT.md) are estimates and are marked as such. Cairn assumes a team already tracks its program work as Jira issues with labels or a number field.
+- **"Check these numbers against Jira" (Run proof) is a cross-check, not an independent audit.** It re-runs each measure's search in Jira and compares the issues it returns with the ones Cairn counted in code. They are two implementations of one rule, so it catches disagreements between them. It can't tell whether the rule is the one a funder meant. A mismatch is named, not hidden.
+- **Metrics count direct children of the epic only.** Subtasks show under "Work not counted". Other Jira fields (components, priority, custom text or select fields) can't be mapped today.
+- **Report CI reads digits followed by a unit word** the report uses ("230 children"), matched per unit. Numbers written as words, dates and percentages aren't checked.
+- **Only company-managed projects have been tested.** Team-managed projects are untested.
+- **Rovo's actions** have been run on a development site; a run on a fresh production site is still pending.
+- Report evidence appendices copy Jira work-item titles onto the page. Read them before sharing a report outside your team, and keep children's names out of issue titles.
 
 ## Development
 
