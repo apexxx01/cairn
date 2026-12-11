@@ -335,7 +335,7 @@ describe('Report CI and Rovo on the Confluence side, where the site list does no
     const key = `${EPIC}|cairn.funder.${id}`;
     const rec = world.issueProps.get(key) as { cairnAt: number; value: any };
     rec.value.sections[0].items.push({ kind: 'metric', metricId: '__proto__', required: true });
-    rec.value.name = 'Hope‮ Trust';
+    rec.value.name = 'Hope\u202e Trust';
     world.issueProps.set(key, { ...rec, cairnAt: Date.now() + 1000 });
     world.product = 'confluence';
     expect(await getFunderSnapshot(EPIC, id)).toBeNull();

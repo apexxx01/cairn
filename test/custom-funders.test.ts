@@ -114,7 +114,7 @@ describe('validateCustomFunder: the happy path', () => {
   });
 
   it('leaves out the written answers section when there are no questions, and ignores blank boxes', () => {
-    for (const questions of [undefined, null, [], ['', '   ', '​']]) {
+    for (const questions of [undefined, null, [], ['', '   ', '\u200b']]) {
       const p = ok({ name: 'Trust', measures: [m('work_completed')], questions });
       expect(p.sections.map((s) => s.title)).toEqual(['Figures']);
     }
@@ -146,7 +146,7 @@ describe('validateCustomFunder: the happy path', () => {
   });
 
   it('cleans text: control and invisible characters go, spaces collapse', () => {
-    const p = ok({ name: 'Ha\u0000p​py\n\tTrust‮', measures: [m('work_completed', { label: 'Done\u0007  items﻿' })], questions: ['Why\r\nnow ?'] });
+    const p = ok({ name: 'Ha\u0000p\u200bpy\n\tTrust\u202e', measures: [m('work_completed', { label: 'Done\u0007  items\ufeff' })], questions: ['Why\r\nnow\u2028?'] });
     expect(p.name).toBe('Ha ppy Trust'); // a control character becomes a space; a zero-width one just disappears
     expect(p.sections[0]?.items[0]).toMatchObject({ label: 'Done items' });
     expect((p.sections[1]?.items[0] as { prompt: string }).prompt).toBe('Why now ?');
@@ -165,7 +165,7 @@ describe('validateCustomFunder: limits and refusals', () => {
 
   it('name: required, 1 to 60 characters (counted as characters, not code units)', () => {
     expect(fields(bad({ name: '', measures: [m('work_open')] }))).toContain('name');
-    expect(fields(bad({ name: '   ​ ', measures: [m('work_open')] }))).toContain('name');
+    expect(fields(bad({ name: '   \u200b ', measures: [m('work_open')] }))).toContain('name');
     expect(fields(bad({ measures: [m('work_open')] }))).toContain('name');
     expect(fields(bad({ name: 42, measures: [m('work_open')] }))).toContain('name');
     expect(() => ok({ name: 'x'.repeat(MAX_FUNDER_NAME), measures: [m('work_open')] })).not.toThrow();
@@ -292,8 +292,8 @@ describe('stored values are re-checked', () => {
     evil.sections[0].items.push({ kind: 'metric', metricId: '__proto__', required: true });
     expect(parseStoredFunder(evil)).toBeNull();
     const injected = JSON.parse(JSON.stringify(p));
-    injected.sections[0].items[0].label = 'x‮'.repeat(10);
-    expect((parseStoredFunder(injected)?.sections[0]?.items[0] as { label: string }).label).not.toMatch(/‮/);
+    injected.sections[0].items[0].label = 'x\u202e'.repeat(10);
+    expect((parseStoredFunder(injected)?.sections[0]?.items[0] as { label: string }).label).not.toMatch(/\u202e/);
     const badId = { ...JSON.parse(JSON.stringify(p)), id: 'generic' };
     expect(parseStoredFunder(badId)).toBeNull();
     for (const junk of [null, 'x', 5, [], {}, { id: ID }, { id: ID, sections: 'x' }, { id: ID, sections: [null, 5, { items: 'x' }] }]) {
@@ -317,7 +317,7 @@ describe('fuzz', () => {
     fc.string({ unit: 'binary', maxLength: 400 }),
     fc.string({ unit: 'grapheme-composite', maxLength: 100 }),
     fc.fullUnicodeString({ maxLength: 200 }),
-    fc.constantFrom('\ud800', '\udc00', 'a\ud800b', '\u0000', '‮', '​​', '\t\n\r', ' ', '﻿', '\u{e0041}', '   ', '', '\u0085'),
+    fc.constantFrom('\ud800', '\udc00', 'a\ud800b', '\u0000', '\u202e', '\u200b\u200b', '\t\n\r', '\u2028', '\ufeff', '\u{e0041}', '   ', '', '\u0085'),
     fc.integer({ min: 1, max: 700 }).map((n) => 'ab \u{1f600}'.repeat(n).slice(0, n)),
   );
   const anyValue = fc.oneof(nasty, fc.integer(), fc.constant(null), fc.constant(undefined), fc.array(nasty, { maxLength: 3 }), fc.object({ maxDepth: 1 }));
@@ -411,7 +411,7 @@ describe('fuzz', () => {
 
   it('the same text with different spacing or case is a duplicate question', () => {
     fc.assert(
-      fc.property(fc.stringMatching(/^[A-Za-z]{3,12}( [A-Za-z]{3,12}){0,4}\??$/), fc.constantFrom('', ' ', '​', '\t'), (q, pad) => {
+      fc.property(fc.stringMatching(/^[A-Za-z]{3,12}( [A-Za-z]{3,12}){0,4}\??$/), fc.constantFrom('', ' ', '\u200b', '\t'), (q, pad) => {
         const v = validateCustomFunder({ name: 'T', measures: [m('work_open')], questions: [q, `${pad}${q.toUpperCase()}${pad}`] }, { id: ID });
         expect(v.ok).toBe(false);
       }),

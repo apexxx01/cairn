@@ -41,6 +41,7 @@ describe('copy', () => {
       expect(s.slice(1)).not.toMatch(/\b[A-Z][a-z]+ [A-Z][a-z]+\b/); // no Title Case Words
     }
     expect(copy.addedNotice('Hope Trust')).toContain('Hope Trust');
+    expect(copy.addedNotice('Hope Trust')).toContain('funder list above'); // the notice sits under the picker
     expect(copy.removedNotice('Hope Trust').toLowerCase()).not.toContain('template');
     expect(copy.removeAsk('Hope Trust')).toMatch(/Reports already built stay in Confluence/);
   });

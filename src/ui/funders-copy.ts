@@ -48,7 +48,7 @@ export const SAVING_LABEL = 'Adding the funder';
 
 export const countText = (n: number, max: number): string => `${n} of ${max}`;
 
-export const addedNotice = (name: string): string => `${name} is added and chosen below. Save the set-up to start building its report.`;
+export const addedNotice = (name: string): string => `${name} is added and selected in the funder list above. Save the set-up to start building its report.`;
 export const removedNotice = (name: string): string => `${name} is removed from your funders. Reports already built stay in Confluence.`;
 export const removeAsk = (name: string): string => `Remove ${name}? Reports already built stay in Confluence.`;
 export const limitNote = `You can add up to ${MAX_CUSTOM_FUNDERS} funders. Remove one you no longer report to before adding another.`;
