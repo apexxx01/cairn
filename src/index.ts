@@ -10,11 +10,14 @@ import { getSampleJob, resumeSample, startSample } from './sampleJob';
 import {
   buildReport,
   ciCheck,
+  createFunder,
   createGapTask,
+  deleteFunder,
   fillSampleGap,
   getHome,
   getMeasures,
   getState,
+  listFunders,
   listSpaces,
   previewMeasure,
   resetMeasure,
@@ -164,6 +167,13 @@ export const handlers: Record<string, Handler> = {
   fillSampleGap: async (req) => ({ ...(await fillSampleGap(epicKeyOf(req))) }),
 
   listSpaces: async () => ({ ...(await listSpaces()) }),
+
+  // "Add a funder": the site's own funders. User context, like every other resolver; the input is validated again here.
+  listFunders: async () => ({ ...(await listFunders()) }),
+
+  createFunder: async (req) => ({ ...(await createFunder({ name: req.payload?.name, measures: req.payload?.measures, questions: req.payload?.questions })) }),
+
+  deleteFunder: async (req) => ({ ...(await deleteFunder(req.payload?.funderId)) }),
 
   getMeasures: async (req) => ({ ...(await getMeasures(epicKeyOf(req))) }),
 

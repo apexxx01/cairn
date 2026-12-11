@@ -7,7 +7,7 @@ import { getGrant } from './adapters/store';
 import { assertIssueKey } from './adapters/errors';
 import { getProfile } from './core/profiles';
 import { valueText } from './core/render/adf';
-import { REASON_TEXT, buildReport, narrativeFacts, whatsMissing } from './service';
+import { REASON_TEXT, buildReport, funderShortNames, narrativeFacts, whatsMissing } from './service';
 
 export const MAX_CHARS = 1500;
 
@@ -26,8 +26,8 @@ function epicKeyFrom(p: ActionPayload): string | null {
 }
 
 /** Match what the user said ("Community Foundation", "city council report") to a funder set up on the epic. */
-export function resolveFunder(input: unknown, funderIds: string[]): { id: string } | { ask: string } {
-  const options = funderIds.map((id) => ({ id, short: getProfile(id)?.shortName ?? id }));
+export function resolveFunder(input: unknown, funderIds: string[], names: Record<string, string> = {}): { id: string } | { ask: string } {
+  const options = funderIds.map((id) => ({ id, short: getProfile(id)?.shortName ?? names[id] ?? id }));
   const list = options.map((o) => `${o.short} (${o.id})`).join(', ');
   const said = typeof input === 'string' ? norm(input) : '';
   if (!said) {
@@ -65,6 +65,15 @@ async function setUp(epicKey: string): Promise<string[] | null> {
   return grant ? grant.funderIds : null;
 }
 
+/** Names for funders the user added (the built-in ones are known to resolveFunder). Never lets a lookup problem stop a reply. */
+async function namesFor(epicKey: string, funderIds: string[]): Promise<Record<string, string>> {
+  try {
+    return await funderShortNames(epicKey, funderIds);
+  } catch {
+    return {};
+  }
+}
+
 const notSetUp = (epicKey: string): string =>
   `Cairn isn't set up on ${epicKey} yet. Open the epic and choose your funders in the Cairn panel.`;
 
@@ -74,7 +83,7 @@ export async function build(payload: ActionPayload): Promise<string> {
     if (!epicKey) return 'Which epic? Give me its key, like READ-1.';
     const funderIds = await setUp(epicKey);
     if (!funderIds) return notSetUp(epicKey);
-    const pick = resolveFunder(payload.funderId, funderIds);
+    const pick = resolveFunder(payload.funderId, funderIds, await namesFor(epicKey, funderIds));
     if ('ask' in pick) return pick.ask;
 
     const { model, pageUrl, created } = await buildReport(epicKey, pick.id);
@@ -111,7 +120,7 @@ export async function missing(payload: ActionPayload): Promise<string> {
     if (!funderIds) return notSetUp(epicKey);
     let only: string | undefined;
     if (typeof payload.funderId === 'string' && payload.funderId.trim()) {
-      const pick = resolveFunder(payload.funderId, funderIds);
+      const pick = resolveFunder(payload.funderId, funderIds, await namesFor(epicKey, funderIds));
       if ('ask' in pick) return pick.ask;
       only = pick.id;
     }
@@ -154,7 +163,7 @@ export async function narrative(payload: ActionPayload): Promise<string> {
     if (!epicKey) return 'Which epic? Give me its key, like READ-1.';
     const funderIds = await setUp(epicKey);
     if (!funderIds) return notSetUp(epicKey);
-    const pick = resolveFunder(payload.funderId, funderIds);
+    const pick = resolveFunder(payload.funderId, funderIds, await namesFor(epicKey, funderIds));
     if ('ask' in pick) return pick.ask;
 
     const facts = await narrativeFacts(epicKey, pick.id);
@@ -165,7 +174,7 @@ export async function narrative(payload: ActionPayload): Promise<string> {
     for (const f of facts.figures) lines.push(`- ${f.label}: ${valueText(f.value, f.unit)}`);
     for (const m of facts.missing) lines.push(`- ${m.label}: missing (${m.reasonText}); do not write a figure for it`);
     if (facts.prompts.length > 0) {
-      lines.push(`The ${getProfile(pick.id)?.shortName ?? 'funder'} report asks:`);
+      lines.push(`The ${getProfile(pick.id)?.shortName ?? (await namesFor(epicKey, funderIds))[pick.id] ?? 'funder'} report asks:`);
       for (const p of facts.prompts) lines.push(`- ${p.heading}: ${shorten(p.prompt)}`);
     } else {
       lines.push('This funder has no written questions; offer a short narrative only if the user asks.');
