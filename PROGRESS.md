@@ -78,3 +78,10 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Privacy: the appendix copies Jira titles onto the page. Added a "read before you share" line to the appendix and a paragraph to docs/legal/PRIVACY.md.
 - NOT yet on production. The share link serves the production build, so judges do not see the appendix until production is redeployed (needs Apex's yes) and then re-run the Report CI pass/fail checks on cairn-judge-test.
 - Opus judge (fresh, read-only): 59/100 without video, about 69 with; lineup ~#5 of 6 now, ~#3-4 with a video. Report: council/G2-wip/opus-brutal-judge.md.
+
+## 11 Dec (late): Add a funder merged (9c97a5d), dev-deployed (2.35.0), live-checked
+- Users can add their own funder (name, figures from the metric library, funder's own wording, required flag, up to 6 written questions). It serializes into the existing profile type; render, Report CI, narrative, engine, manifest untouched. Caps: 10 funders, 12 figures, 6 questions. Delete is refused while an epic uses the funder.
+- 751 tests (was 668), tsc clean, forge lint clean.
+- Live on dev: dialog opens, figures dropdown, wording, required checkbox (the untested risk) all work. Found and fixed one real bug: controlled text fields dropped fast-typed characters ("Hope" typed as "Hoe"); switched to uncontrolled fields, re-verified the whole name lands. Built "Hope Trust annual return" for RBC6-1: report has the funder's wording, its question, the appendix; Report CI on Confluence says "All 2 numbers match Jira" (Confluence side reads the per-epic copy, as designed).
+- Side effect while testing: my keystrokes once changed the dev epic's Priority; restored to Critical.
+- Not yet on production. Test funder "Hope Trust annual return" remains on the dev epic (harmless; remove via the Remove link if wanted).

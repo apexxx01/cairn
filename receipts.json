@@ -334,7 +334,7 @@
     "commit": "e455cd7 (plus this receipt)",
     "command": "npx vitest run",
     "files": 29,
-    "tests": 668,
+    "tests": 751,
     "tsc": "clean",
     "forgeLint": "no issues",
     "note": "Includes 119 break-it tests (test/fuzz-*.test.ts). Counts include fixtures re-run by importing render tests, so quote them as \"600+\", not as an exact figure."
