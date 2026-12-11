@@ -100,3 +100,10 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Rovo trial on cairn-judge-test + fresh-site check of the production Rovo agent (log cancel date, about 10 Jan).
 - Opus session (/model opus, /effort xhigh): Devpost text, 150-word story, tagline, listing summary, video script, then claims-auditor.
 - Reshoot docs/screenshots on the production build; settle Marketplace (partner verification status, bonus rules) before 14 Dec.
+
+## 12 Dec (evening): advisor pass
+- Hero beat verified on PRODUCTION (cairn-judge-test, RBC-1): typed 250 over Jira's 214 on the report page, Report CI flagged "250 children / Jira says 214" and said 7 other numbers match. Report rebuilt afterwards from the epic card, so the judge site is back to its normal state. First no-DEV-badge screenshot of the hero: docs/screenshots/report-ci-flags-typed-250-vs-jira-214-production.jpg.
+- Bug found by review and fixed on main (d554644): after switching Add-a-funder text fields to uncontrolled, removing a question left the removed question's text in the surviving box (boxes were keyed by index). Fixed by remounting the question boxes on removal; verified live on dev (A/B repro). Dev has the fix; PRODUCTION DOES NOT YET. Needs a production deploy with Apex's yes (his earlier yes covered one deploy only). Impact until then: only affects users who add 2+ questions and remove one.
+- JUDGES.md: Add-a-funder is now its own optional step 7 (Edit on the card, then Add a funder).
+- GitHub CI green on recent main commits.
+- Still blocked on Apex: testers (outreach), partner verification status, Rovo trial go-time, Opus session for story/video script.
