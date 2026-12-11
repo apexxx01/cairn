@@ -93,6 +93,8 @@ const Problem = ({ text }: { text: string | null | undefined }) => (text ? <Text
 // The dialog
 // ---------------------------------------------------------------------------
 
+// Text fields here are uncontrolled (defaultValue): the browser keeps what the person types and Cairn only reads it.
+// A controlled value round-trips every keystroke through Forge and drops characters typed quickly.
 function AddFunderDialog(props: {
   existing: ProfileOption[];
   call: CallFn;
@@ -138,7 +140,7 @@ function AddFunderDialog(props: {
               <Label labelFor="cairn-funder-name">{NAME_LABEL}</Label>
               <Textfield
                 id="cairn-funder-name"
-                value={form.name}
+                defaultValue={form.name}
                 maxLength={limits.name + 20}
                 placeholder={NAME_PLACEHOLDER}
                 isInvalid={!!shown?.name}
@@ -181,7 +183,7 @@ function AddFunderDialog(props: {
                       <Label labelFor={`cairn-wording-${m.metricId}`}>{WORDING_LABEL}</Label>
                       <Textfield
                         id={`cairn-wording-${m.metricId}`}
-                        value={m.label}
+                        defaultValue={m.label}
                         maxLength={limits.label + 20}
                         placeholder={libraryLabel(m.metricId)}
                         isInvalid={!!shown?.wording[m.metricId]}
@@ -216,7 +218,7 @@ function AddFunderDialog(props: {
                   <Label labelFor={`cairn-question-${i}`}>{`Question ${i + 1}`}</Label>
                   <TextArea
                     id={`cairn-question-${i}`}
-                    value={q}
+                    defaultValue={q}
                     minimumRows={2}
                     maxLength={limits.question + 50}
                     placeholder={QUESTION_PLACEHOLDER}
