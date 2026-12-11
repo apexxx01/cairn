@@ -94,3 +94,9 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - AGENDA (Opus session, /model opus + /effort xhigh): Devpost text, 150-word story, tagline, listing summary, video script, then claims-auditor.
 
 - 12 Dec, production verified on cairn-judge-test (RBC-1): Community Foundation refreshed from the production build (no DEV badge), report opens, Evidence appendix expands with the "read before you share" note, Report CI says "All 8 numbers match Jira" and shows reading-level gains as Missing (the honest gap). The hand-edit fail check was NOT re-run live on production (covered by tests and by the dev check on 11 Dec). Screenshots in docs/ still show DEV badges.
+
+## Agenda for next session (set 12 Dec)
+- Outreach: Apex is finding recipients. Known so far: one professor (email from Apex), a college club, and a FAST club. Need first name, email, which template (NGO or club) per person, and which Gmail account to send from (Apex is unsure which account the connector uses; check the connector's account before sending). Show the first message before sending; send the rest unchanged after OK. Update dates in the templates if 12-13 Dec has passed.
+- Rovo trial on cairn-judge-test + fresh-site check of the production Rovo agent (log cancel date, about 10 Jan).
+- Opus session (/model opus, /effort xhigh): Devpost text, 150-word story, tagline, listing summary, video script, then claims-auditor.
+- Reshoot docs/screenshots on the production build; settle Marketplace (partner verification status, bonus rules) before 14 Dec.
