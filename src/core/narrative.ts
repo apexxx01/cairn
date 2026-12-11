@@ -25,7 +25,10 @@ function textOf(n: AdfNode): string {
   return kids(n).map(textOf).join('');
 }
 
-/** Blocks that end a narrative section: the next heading, a rule, the table of figures or the uncounted-work box. */
+/**
+ * Blocks that end a narrative section: the next heading, a rule, the table of figures or an expand box (the snapshot
+ * blocks "Copy-ready answers" and "Evidence appendix", and the uncounted-work box). Nothing inside an expand is ever an answer.
+ */
 const BOUNDARY = new Set(['heading', 'rule', 'table', 'expand']);
 
 function hasWords(n: AdfNode): boolean {

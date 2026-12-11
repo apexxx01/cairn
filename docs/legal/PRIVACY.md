@@ -28,6 +28,7 @@ One exception: the Forge logs that I can read may contain issue keys, page IDs a
 ## What Cairn writes
 
 - Confluence report pages, created or updated as you, only when you ask.
+  Each report page ends with an evidence appendix that copies the titles of up to ten Jira work items per figure onto the page, so a reader without Jira access can see what backed each number. Anyone who can open the page can read those titles. Read them before you share a report outside your team, and keep names of children or families out of work item titles.
 - Jira tasks, only when you click to create one.
 - If you load the optional sample: a Jira project (or, if you can't create projects, a sample epic inside one of your projects) with work items labeled `cairn-sample`. These items are created by the Cairn app account.
 - The sample also creates a site-wide number field called **Participants** and adds it to work item screens. The field's description says it is also used by the sample data. It is site-wide and stays until a Jira administrator deletes it.

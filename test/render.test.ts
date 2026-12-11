@@ -131,7 +131,7 @@ describe('toAdf structure', () => {
       (n.marks ?? []).forEach((mk) => expect(marks.has(mk.type)).toBe(true));
       if (n.type === 'status') { expect(n.attrs.text).toBeTruthy(); expect(n.attrs.color).toBe('red'); expect(n.attrs.localId).toBeTruthy(); }
       if (n.type === 'heading') expect([2, 3]).toContain(n.attrs.level);
-      if (n.type === 'expand') expect(n.attrs.title).toBe('Work not counted in any measure (2)');
+      if (n.type === 'expand') expect(['Work not counted in any measure (2)', 'Copy-ready answers', 'Evidence appendix']).toContain(n.attrs.title);
     });
   });
   it('tables: header + uniform 3 cells', () => {
@@ -163,9 +163,9 @@ describe('toAdf structure', () => {
     expect(s).toContain('Write your answer here. The funder asks:');
     expect(s).toContain(`${SITE}/browse/LIT-9`);
   });
-  it('no expand when everything is classified', () => {
+  it('no Work-not-counted box when everything is classified', () => {
     const d = toAdf(sampleModel(), { siteBaseUrl: SITE }) as N;
-    expect(d.content!.some((n) => n.type === 'expand')).toBe(false);
+    expect(d.content!.some((n) => n.type === 'expand' && String(n.attrs.title).startsWith('Work not counted'))).toBe(false);
   });
 });
 

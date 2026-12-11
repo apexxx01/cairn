@@ -27,8 +27,10 @@
  * site timezone used in memory; Jira may also match labels case-insensitively. Run proof surfaces both.
  */
 import {
+  EVIDENCE_ISSUE_CAP,
   EVIDENCE_KEY_CAP,
   type Evidence,
+  type EvidenceIssue,
   type EvalContext,
   type IssueFilter,
   type IssueLite,
@@ -190,6 +192,23 @@ function capKeys(keys: string[]): { keys: string[]; truncated: boolean } {
     : { keys, truncated: false };
 }
 
+/** Summaries travel with the figure for the appendix, so keep what is stored modest; the renderer trims further. */
+const STORED_SUMMARY_MAX = 200;
+
+function evidenceIssues(selected: IssueLite[], field: string | null): EvidenceIssue[] {
+  return [...selected]
+    .sort((a, b) => compareKeys(a.key, b.key))
+    .slice(0, EVIDENCE_ISSUE_CAP)
+    .map((i) => {
+      const v = field === null ? undefined : i.fields[field];
+      return {
+        key: i.key,
+        summary: typeof i.summary === 'string' ? i.summary.slice(0, STORED_SUMMARY_MAX) : '',
+        ...(isNumber(v) ? { value: v } : {}),
+      };
+    });
+}
+
 function emptyEvidence(note: string | null): Evidence {
   return { jql: null, url: null, issueKeys: [], truncated: false, note };
 }
@@ -281,7 +300,8 @@ export function evaluate(def: MetricDef | undefined, metricId: string, ctx: Eval
   const jql = jqlFor(src, ctx);
   const url = `${ctx.siteBaseUrl.replace(/\/+$/, '')}/issues/?jql=${encodeURIComponent(jql)}`;
   const { keys, truncated } = capKeys(sortedKeys(selected));
-  const evidence = (note: string): Evidence => ({ jql, url, issueKeys: keys, truncated, note });
+  const issues = evidenceIssues(selected, src.kind === 'field' ? src.field : null);
+  const evidence = (note: string): Evidence => ({ jql, url, issueKeys: keys, truncated, note, issues, totalIssues: selected.length });
   const ok = (value: number, note: string): MetricResult => ({
     metricId,
     label: def.label,

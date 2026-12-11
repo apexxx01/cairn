@@ -101,6 +101,8 @@ describe('core end to end on the sample program', () => {
       const sample = { ...model, isSample: true };
       const adf = toAdf(sample, { siteBaseUrl: SITE });
       expect(JSON.stringify(adf)).toContain('Sample data. ');
+      expect(JSON.stringify(adf)).toContain('Evidence appendix');
+      expect(JSON.stringify(adf)).toContain('Copy-ready answers');
       expect(JSON.stringify(toAdf(model, { siteBaseUrl: SITE }))).not.toContain('Sample data. ');
       expect(validate(adf)).toBe(true);
       expect(check({ pageAdf: adf, ledger: sample, checkedAt: NOW }).status).toBe('pass');

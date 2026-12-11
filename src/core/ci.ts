@@ -1,7 +1,7 @@
 import { CAIRN_METRIC_PARAM } from './contracts';
 import type { CiNarrative, CiNarrativeFlag, CiResult, CiRow, ReportModel, ReportRow } from './contracts';
 import { extractNarratives, narrativeFlagSentence, writtenText } from './narrative';
-import { formatNumber, singularUnit } from './render/adf';
+import { formatNumber, isSnapshotBlock, singularUnit } from './render/adf';
 import type { AdfNode } from './render/adf';
 import { rowLabel } from './render/model';
 
@@ -84,6 +84,8 @@ function scan(root: unknown): { occ: Occurrence[]; rows: PageRow[] } {
   };
   const walk = (n: Json) => {
     if (!n || typeof n !== 'object') return;
+    // "Copy-ready answers" and "Evidence appendix" are build-time snapshots that repeat figures: never read them as the page's numbers.
+    if (isSnapshotBlock(n)) return;
     if (n.type === 'tableRow') {
       const cells = kids(n);
       const first = cells[0];

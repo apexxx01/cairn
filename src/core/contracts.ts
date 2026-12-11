@@ -143,6 +143,14 @@ export interface GrantConfig {
 export type MetricStatus = 'ok' | 'missing';
 export type MissingReason = 'unmapped' | 'noData' | 'noValue';
 
+/** One Jira work item behind a figure, as captured at build time (additive; older results may not carry it). */
+export interface EvidenceIssue {
+  key: string;
+  summary: string;
+  /** For field aggregates (sum / average / maximum): the number this issue contributed. */
+  value?: number;
+}
+
 export interface Evidence {
   /** JQL that reproduces this number in Jira's own search (null for manual values). */
   jql: string | null;
@@ -152,6 +160,10 @@ export interface Evidence {
   issueKeys: string[];
   truncated: boolean;
   note: string | null; // e.g. "Sum of Reading level gain over 31 Assessment issues"
+  /** First EVIDENCE_ISSUE_CAP matching issues (key order) with their summaries, for the report's evidence appendix. */
+  issues?: EvidenceIssue[];
+  /** How many issues matched in all, so the appendix can say "and N more". */
+  totalIssues?: number;
 }
 
 export interface MetricResult {
@@ -167,6 +179,8 @@ export interface MetricResult {
 }
 
 export const EVIDENCE_KEY_CAP = 200;
+/** How many issues (with summaries) a measure carries into the report's evidence appendix. */
+export const EVIDENCE_ISSUE_CAP = 10;
 
 export interface EvalContext {
   epicKey: string;

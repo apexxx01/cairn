@@ -111,7 +111,7 @@ describe('fuzz: huge epics (engine only, no API)', () => {
     expect(model.unclassified.count).toBeLessThanOrEqual(issues.length);
     const adf = toAdf(model, { siteBaseUrl: SITE });
     expect(validate(adf)).toBe(true);
-    const expand = (adf.content as AdfNode[]).find((n) => n.type === 'expand');
+    const expand = (adf.content as AdfNode[]).find((n) => n.type === 'expand' && String(n.attrs?.title).startsWith('Work not counted'));
     if (model.unclassified.count > 0) expect(String(expand?.attrs?.title)).toContain(`(${model.unclassified.count})`);
   });
 
