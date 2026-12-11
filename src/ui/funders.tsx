@@ -105,6 +105,8 @@ function AddFunderDialog(props: {
   const options: Opt[] = measureOptions();
   const [form, setForm] = useState<FunderForm>(emptyForm);
   const [touched, setTouched] = useState(false);
+  // Bumped on every question removal so the question boxes remount: they are uncontrolled (defaultValue), so a box kept by index would show the removed question's text.
+  const [boxRev, setBoxRev] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
@@ -214,7 +216,7 @@ function AddFunderDialog(props: {
                 </Text>
               </Stack>
               {form.questions.map((q, i) => (
-                <Stack key={i} space="space.050">
+                <Stack key={`q-${boxRev}-${i}`} space="space.050">
                   <Label labelFor={`cairn-question-${i}`}>{`Question ${i + 1}`}</Label>
                   <TextArea
                     id={`cairn-question-${i}`}
@@ -229,7 +231,10 @@ function AddFunderDialog(props: {
                     <Text size="small" color={q.length > limits.question ? 'color.text.danger' : 'color.text.subtlest'}>
                       {`${q.length} of ${limits.question} characters`}
                     </Text>
-                    <Button appearance="subtle" onClick={() => edit(removeQuestion(form, i))}>
+                    <Button appearance="subtle" onClick={() => {
+                        edit(removeQuestion(form, i));
+                        setBoxRev((r) => r + 1);
+                      }}>
                       Remove
                     </Button>
                   </Inline>
