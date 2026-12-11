@@ -44,15 +44,12 @@ import {
   type Unclassified,
   type WindowOn,
 } from './contracts';
+import { describeAssignees, describeCount, describeField, STATUS_CATEGORY_NAME } from './evidenceText';
 import { inPeriod, localDate } from './period';
 
 type SelectingSource = Exclude<MetricSource, { kind: 'manual' }>;
 
-const STATUS_CATEGORY_JQL: Record<StatusCategory, string> = {
-  new: 'To Do',
-  indeterminate: 'In Progress',
-  done: 'Done',
-};
+const STATUS_CATEGORY_JQL: Record<StatusCategory, string> = STATUS_CATEGORY_NAME;
 
 // ---------------------------------------------------------------------------
 // Filter
@@ -213,28 +210,6 @@ function emptyEvidence(note: string | null): Evidence {
   return { jql: null, url: null, issueKeys: [], truncated: false, note };
 }
 
-function plural(n: number, singular: string): string {
-  return `${n} ${singular}${n === 1 ? '' : 's'}`;
-}
-
-function joinOr(xs: string[]): string {
-  return xs.join(' or ');
-}
-
-/** "Assessment issues labeled enrolment, in status Done, created in Q3 2026 (1 Jul – 30 Sep)". */
-function describeSelection(n: number, source: SelectingSource, period: Period): string {
-  const f = source.filter;
-  const types = f.types && f.types.length > 0 ? `${joinOr(unique(f.types))} ` : '';
-  let text = types ? `${n} ${types}${n === 1 ? 'issue' : 'issues'}` : plural(n, 'issue');
-  if (f.labelsAny && f.labelsAny.length > 0) text += ` labeled ${joinOr(unique(f.labelsAny))}`;
-  if (f.labelsAll && f.labelsAll.length > 0) text += ` labeled ${unique(f.labelsAll).join(' and ')}`;
-  if (f.statusCategories && f.statusCategories.length > 0) {
-    text += `, in status ${joinOr(unique(f.statusCategories).map((c) => STATUS_CATEGORY_JQL[c]))}`;
-  }
-  if (source.windowOn !== 'none') text += `, ${source.windowOn} in ${period.label}`;
-  return text;
-}
-
 function missing(def: MetricDef | undefined, metricId: string, reason: MissingReason, evidence: Evidence, owner: string | null): MetricResult {
   return {
     metricId,
@@ -316,17 +291,16 @@ export function evaluate(def: MetricDef | undefined, metricId: string, ctx: Eval
   const noData = (note: string): MetricResult => missing(def, metricId, 'noData', evidence(note), null);
 
   if (src.kind === 'count') {
-    if (selected.length === 0) return noData(`Found ${describeSelection(0, src, ctx.period)}`);
-    return ok(selected.length, `Count of ${describeSelection(selected.length, src, ctx.period)}`);
+    const note = describeCount(selected.length, src, ctx.period);
+    return selected.length === 0 ? noData(note) : ok(selected.length, note);
   }
 
   if (src.kind === 'distinctAssignees') {
     const people = new Set<string>();
     for (const i of selected) if (i.assigneeAccountId) people.add(i.assigneeAccountId);
-    if (people.size === 0) {
-      return noData(`No assignees found across ${describeSelection(selected.length, src, ctx.period)}`);
-    }
-    return ok(people.size, `Distinct assignees across ${describeSelection(selected.length, src, ctx.period)}`);
+    const unassigned = selected.filter((i) => !i.assigneeAccountId).length;
+    const note = describeAssignees(selected.length, people.size, unassigned, src, ctx.period);
+    return people.size === 0 ? noData(note) : ok(people.size, note);
   }
 
   // field
@@ -336,17 +310,12 @@ export function evaluate(def: MetricDef | undefined, metricId: string, ctx: Eval
     const v = i.fields[src.field];
     if (isNumber(v)) values.push(v);
   }
-  const aggName = { sum: 'Sum', avg: 'Average', max: 'Maximum' }[src.agg];
-  if (values.length === 0) {
-    return noData(`No numeric ${fieldName} values across ${describeSelection(selected.length, src, ctx.period)}`);
-  }
+  const note = describeField(fieldName, src.agg, selected.length, values.length, src, ctx.period);
+  if (values.length === 0) return noData(note);
   let value: number;
   if (src.agg === 'sum') value = values.reduce((a, b) => a + b, 0);
   else if (src.agg === 'avg') value = values.reduce((a, b) => a + b, 0) / values.length;
   else value = values.reduce((a, b) => (b > a ? b : a), -Infinity);
-  let note = `${aggName} of ${fieldName} over ${describeSelection(values.length, src, ctx.period)}`;
-  const skipped = selected.length - values.length;
-  if (skipped > 0) note += ` (${plural(skipped, 'matching issue')} without a numeric value skipped)`;
   return ok(value, note);
 }
 

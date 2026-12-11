@@ -183,7 +183,7 @@ describe('evaluate: count', () => {
     const jql = jqlFor(source as Exclude<MetricSource, { kind: 'manual' }>, { epicKey: EPIC, period: Q3, parentJql: 'parent' });
     expect(r.evidence.jql).toBe(jql);
     expect(r.evidence.url).toBe(`${SITE}/issues/?jql=${encodeURIComponent(jql)}`);
-    expect(r.evidence.note).toBe('Count of 1 Session issue labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
+    expect(r.evidence.note).toBe('1 Session issue labeled enrolment was created between 1 Jul and 30 Sep 2026.');
   });
 
   it('strips a trailing slash from the site url', () => {
@@ -239,14 +239,14 @@ describe('evaluate: windows', () => {
     const open = issue({ resolved: null, statusCategory: 'indeterminate' });
     const r = evaluate(def(count({}, 'resolved')), 'm', ctx([resolvedIn, resolvedOut, open]));
     expect(r.evidence.issueKeys).toEqual([resolvedIn.key]);
-    expect(r.evidence.note).toContain('resolved in Q3 2026');
+    expect(r.evidence.note).toBe('1 issue was resolved between 1 Jul and 30 Sep 2026.');
   });
 
   it('windowOn none ignores dates, including unresolved issues', () => {
     const old = issue({ created: '2020-01-01T00:00:00.000+0000', resolved: null });
     const r = evaluate(def(count({}, 'none')), 'm', ctx([old]));
     expect(r.value).toBe(1);
-    expect(r.evidence.note).toBe('Count of 1 issue');
+    expect(r.evidence.note).toBe('1 issue sits directly under this epic, regardless of date.');
   });
 });
 
@@ -282,7 +282,7 @@ describe('evaluate: field aggregates', () => {
     expect(r.value).toBe(10);
     expect(r.evidence.issueKeys).toEqual([a, b, c, d, e].map((i) => i.key));
     expect(r.evidence.note).toBe(
-      'Sum of Participants over 1 issue labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep) (4 matching issues without a numeric value skipped)',
+      'Added up the Participants number on 1 of the 5 issues labeled enrolment that were created between 1 Jul and 30 Sep 2026. 4 had no number, so they were left out.',
     );
   });
 
@@ -293,7 +293,7 @@ describe('evaluate: field aggregates', () => {
   it('note reads naturally', () => {
     const issues = Array.from({ length: 12 }, () => withP(1));
     const r = evaluate(def(src('sum')), 'm', ctx(issues));
-    expect(r.evidence.note).toBe('Sum of Participants over 12 issues labeled enrolment, created in Q3 2026 (1 Jul – 30 Sep)');
+    expect(r.evidence.note).toBe('Added up the Participants number on the 12 issues labeled enrolment that were created between 1 Jul and 30 Sep 2026.');
   });
 
   it('uses the metric label in the note when the field is a custom field id', () => {
@@ -301,7 +301,7 @@ describe('evaluate: field aggregates', () => {
     const i = issue({ type: 'Assessment', fields: { customfield_10042: 3 } });
     const r = evaluate(def(source, { label: 'Reading level gain' }), 'm', ctx([i]));
     expect(r.value).toBe(3);
-    expect(r.evidence.note).toBe('Sum of Reading level gain over 1 Assessment issue');
+    expect(r.evidence.note).toBe('Added up the Reading level gain number on the 1 Assessment issue that sits directly under this epic, regardless of date.');
   });
 
   it('no numeric values at all is noData, evidence still lists the matching issues', () => {
@@ -344,7 +344,7 @@ describe('evaluate: distinctAssignees', () => {
     expect(r.value).toBe(2);
     expect(r.status).toBe('ok');
     expect(r.evidence.issueKeys).toHaveLength(4); // every selected issue, assigned or not
-    expect(r.evidence.note).toBe('Distinct assignees across 4 Session issues');
+    expect(r.evidence.note).toBe('2 different people are assigned to the 4 Session issues that sit directly under this epic, regardless of date. 1 of them had no assignee, so it was left out.');
   });
   it('nobody assigned is noData', () => {
     const r = evaluate(def(src), 'm', ctx([issue({ type: 'Session' })]));
