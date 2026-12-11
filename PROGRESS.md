@@ -51,3 +51,11 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - The link is saved outside the repo in keys-private/judge-install-link.txt. Do not put it in the repo until submission. Never click "Generate new link".
 - Checked (observe only, nothing installed): the link opens the install page for "cairn", by the vendor name, for Confluence and Jira. It lists these permissions: view Jira issue data, create and manage issues, view user profiles, manage Jira global settings, manage project settings, view and create/update pages, view spaces, app storage. The two broad ones (global settings, project settings) are the sample-loader scopes; the listing/privacy answers must explain them (docs/FORGE_AUDIT.md).
 - NOT yet done: an install through the link on a clean second site (the real judge-path test).
+
+## 11 Dec: first install through the share link on a clean second site (cairn-judge-test)
+- Site made by Apex under a second Atlassian account. Jira only at first; the install dropdown listed only the dev site until Confluence was added (the link installs on both products, so a site without Confluence is not offered). Worth a line in JUDGES.md: judges need a site with Jira and Confluence.
+- Install: Jira succeeded first try. Confluence failed once ("try again") minutes after the product was created, then succeeded on retry. Both installed.
+- Cairn shows under Apps > Cairn on Jira. Home page showed the 3 first-run steps.
+- Sample load on the clean site (project, Participants field, 57 items) completed in about 1.5 minutes. This was the biggest unverified risk and it passed.
+- Build report to the user's personal space worked: Children enrolled 214, Partner schools 4, Family workshops 2, Reading sessions 15, Active volunteer tutors 1 (sample-data nit), reading-level line MISSING, 75% ready, sample-data banner, Report CI byline present, "Work not counted (19)".
+- Still to check on this site: Report CI pass then fail after a hand edit, gap task from the red line, Rovo (agent availability on this site), Jira epic card.
