@@ -230,11 +230,10 @@ describe('job state transitions', () => {
 
   it('counts the epic in the total and hides internals from the browser', () => {
     expect(base.total).toBe(TASKS.length + 1);
-    expect(base.total).toBe(57);
     const v = toJobView(base) as unknown as Record<string, unknown>;
     expect(v).not.toHaveProperty('accountId');
     expect(v).not.toHaveProperty('made');
-    expect(v).toMatchObject({ status: 'queued', created: 0, total: 57, projectKey: 'RBC', warnings: [] });
+    expect(v).toMatchObject({ status: 'queued', created: 0, total: TASKS.length + 1, projectKey: 'RBC', warnings: [] });
   });
 });
 
@@ -278,7 +277,7 @@ describe('runSampleJob: a fresh run', () => {
     const r = await sampleJob.runSampleJob('job-1', { budgetMs: 600_000 }, fakeClock);
     expect(r).toMatchObject({ status: 'done', more: false });
     const job = jobOf('job-1');
-    expect(job).toMatchObject({ status: 'done', created: 57, total: 57, epicKey: 'RBC-1', step: 'Ready', warnings: [] });
+    expect(job).toMatchObject({ status: 'done', created: TASKS.length + 1, total: TASKS.length + 1, epicKey: 'RBC-1', step: 'Ready', warnings: [] });
     expect(j.createEpic).toHaveBeenCalledTimes(1);
     expect(j.createTask).toHaveBeenCalledTimes(TASKS.length);
     expect(taskIssues()).toHaveLength(TASKS.length);
@@ -355,7 +354,7 @@ describe('runSampleJob: idempotent and resumable', () => {
     const second = await sampleJob.runSampleJob('job-1', { budgetMs: 600_000, retry: true }, fakeClock);
     expect(second.status).toBe('done');
     job = jobOf('job-1');
-    expect(job).toMatchObject({ created: 57, total: 57 });
+    expect(job).toMatchObject({ created: TASKS.length + 1, total: TASKS.length + 1 });
     expect(job.error).toBeUndefined();
     expect(taskIssues()).toHaveLength(TASKS.length); // no duplicates
     expect(new Set(taskIssues().map((i) => i.n)).size).toBe(TASKS.length);
@@ -374,7 +373,7 @@ describe('runSampleJob: idempotent and resumable', () => {
     const partial = jobOf('job-1');
     expect(partial.status).toBe('queued');
     expect(partial.created).toBeGreaterThan(1);
-    expect(partial.created).toBeLessThan(57);
+    expect(partial.created).toBeLessThan(TASKS.length + 1);
 
     j.createTask.mockImplementation(original);
     const second = await sampleJob.runSampleJob('job-1', { budgetMs: 600_000, retry: true }, fakeClock);
@@ -443,7 +442,7 @@ describe('resumeSample (the browser finishes a job as the user)', () => {
   it('finishes a failed job in a slice, and leaves a live queue job alone', async () => {
     seedJob({ status: 'failed', error: { code: 'forbidden', message: 'refused' } });
     const v = await sampleJob.resumeSample('job-1', fakeClock);
-    expect(v).toMatchObject({ status: 'done', created: 57, mode: 'inline' });
+    expect(v).toMatchObject({ status: 'done', created: TASKS.length + 1, mode: 'inline' });
 
     seedJob({ id: 'job-2', status: 'running', heartbeat: new Date(T0 - 1000).toISOString() });
     j.createTask.mockClear();
@@ -492,7 +491,7 @@ describe('startSample', () => {
     expect(j.enqueue).toHaveBeenCalledTimes(1);
     expect(j.enqueue).toHaveBeenCalledWith(r.jobId);
     expect(db.kv.get('sample:current')).toBe(r.jobId);
-    expect(jobOf(r.jobId)).toMatchObject({ status: 'queued', projectKey: 'RBC', projectCreated: true, usedFallback: false, created: 0, total: 57, accountId: 'acct-me', today: '2026-12-09' });
+    expect(jobOf(r.jobId)).toMatchObject({ status: 'queued', projectKey: 'RBC', projectCreated: true, usedFallback: false, created: 0, total: TASKS.length + 1, accountId: 'acct-me', today: '2026-12-09' });
     expect(r.job).not.toHaveProperty('accountId');
   });
 
@@ -683,7 +682,7 @@ describe('resolver: loadSample / getJob / resumeJob / getHome', () => {
 
   it('loadSample returns a job id at once and enqueues; the queue push is the only slow thing it hands off', async () => {
     const r = await call('loadSample', {}, { issue: { key: 'READ-3' } });
-    expect(r).toMatchObject({ ok: true, reused: false, job: { status: 'queued', total: 57 } });
+    expect(r).toMatchObject({ ok: true, reused: false, job: { status: 'queued', total: TASKS.length + 1 } });
     expect(r.jobId).toBe(r.job.id);
     expect(j.enqueue).toHaveBeenCalledWith(r.jobId);
     expect(r).not.toHaveProperty('epicKey');
@@ -713,7 +712,7 @@ describe('resolver: loadSample / getJob / resumeJob / getHome', () => {
 
   it('resumeJob finishes a failed job from the browser', async () => {
     seedJob({ status: 'failed', error: { code: 'forbidden', message: 'x' } });
-    expect(await call('resumeJob', { jobId: 'job-1' })).toMatchObject({ ok: true, job: { status: 'done', created: 57 } });
+    expect(await call('resumeJob', { jobId: 'job-1' })).toMatchObject({ ok: true, job: { status: 'done', created: TASKS.length + 1 } });
   });
 
   it('getHome works from the global page (no issue in context)', async () => {

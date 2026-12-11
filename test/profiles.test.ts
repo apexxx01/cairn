@@ -8,7 +8,7 @@ import {
   getProfile,
   profileMetricIds,
 } from '../src/core/profiles';
-import { MESSY_LABELS, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, samplePeriod } from '../src/core/sample';
+import { MESSY_LABELS, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_VOLUNTEER_LABEL, samplePeriod } from '../src/core/sample';
 
 const SNAKE = /^[a-z][a-z0-9]*(_[a-z0-9]+)+$|^[a-z][a-z0-9]*$/;
 
@@ -156,9 +156,9 @@ describe('sample program', () => {
   const tasks = SAMPLE_PROGRAMME.tasks;
   const libLabels = libraryLabels();
 
-  it('has 45 to 60 tasks, and the epic is labeled as sample data', () => {
+  it('has 45 to 70 tasks, and the epic is labeled as sample data', () => {
     expect(tasks.length).toBeGreaterThanOrEqual(45);
-    expect(tasks.length).toBeLessThanOrEqual(60);
+    expect(tasks.length).toBeLessThanOrEqual(70);
     expect(SAMPLE_PROGRAMME.epic.summary).toBe('Reading Buddies: Autumn term');
     expect(SAMPLE_PROGRAMME.epic.description).toMatch(/sample/i);
   });
@@ -167,7 +167,7 @@ describe('sample program', () => {
     expect([...MESSY_LABELS].sort()).toEqual(['enrollment', 'misc', 'sesion']);
     for (const l of MESSY_LABELS) expect(libLabels.has(l)).toBe(false);
     const used = new Set(tasks.flatMap((t) => t.labels));
-    for (const l of used) expect(libLabels.has(l) || MESSY_LABELS.includes(l), `unexpected label ${l}`).toBe(true);
+    for (const l of used) expect(libLabels.has(l) || MESSY_LABELS.includes(l) || l === SAMPLE_VOLUNTEER_LABEL, `unexpected label ${l}`).toBe(true);
     for (const l of MESSY_LABELS) expect(used.has(l)).toBe(true);
   });
 

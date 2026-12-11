@@ -37,7 +37,7 @@ import { MAX_CUSTOM_FUNDERS, capacityProblem, isCustomFunderId, newCustomFunderI
 import { extractNarratives } from './core/narrative';
 import { httpUrlOrNull, toAdf, type AdfNode } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
-import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, samplePeriod, type SampleTask } from './core/sample';
+import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, SAMPLE_VOLUNTEER_TUTORS, samplePeriod, type SampleTask } from './core/sample';
 import { toJobView, isActive as isJobActive, type JobView } from './core/sampleJob';
 import { getPageAdf, listSpaces as listSpacesAdapter, upsertPage } from './adapters/confluence';
 import { CairnError, assertIssueKey, assertProjectKey } from './adapters/errors';
@@ -643,6 +643,13 @@ async function setupGrantInternal(
   for (const id of Object.keys(fresh.metrics)) {
     const kept = existing?.metrics[id];
     if (kept) fresh.metrics[id] = kept;
+  }
+  // The sample program has one real user behind every item, so counting different assignees would show 1 tutor. A freshly
+  // set-up sample epic counts its volunteer roster instead. Never on a real epic, and never over a definition the user
+  // changed themselves.
+  const tutors = fresh.metrics[SAMPLE_VOLUNTEER_TUTORS.id];
+  if (accountDefaults?.sample && tutors && sameSource(tutors.source, (METRIC_LIBRARY[SAMPLE_VOLUNTEER_TUTORS.id] as MetricDef).source)) {
+    fresh.metrics[SAMPLE_VOLUNTEER_TUTORS.id] = structuredClone(SAMPLE_VOLUNTEER_TUTORS);
   }
   fresh.manual = existing?.manual ?? {};
   fresh.owners = existing?.owners ?? {};
