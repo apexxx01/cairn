@@ -92,3 +92,5 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - AGENDA: Rovo trial on cairn-judge-test (Apex said yes to adding it to the agenda; start it only when we do the fresh-site Rovo test; $0 for 30 days, $29/user/month after ~10 Jan unless cancelled; log the cancel date here when started).
 - AGENDA: tester outreach emails (waiting on recipient list + sending account from Apex).
 - AGENDA (Opus session, /model opus + /effort xhigh): Devpost text, 150-word story, tagline, listing summary, video script, then claims-auditor.
+
+- 12 Dec, production verified on cairn-judge-test (RBC-1): Community Foundation refreshed from the production build (no DEV badge), report opens, Evidence appendix expands with the "read before you share" note, Report CI says "All 8 numbers match Jira" and shows reading-level gains as Missing (the honest gap). The hand-edit fail check was NOT re-run live on production (covered by tests and by the dev check on 11 Dec). Screenshots in docs/ still show DEV badges.
