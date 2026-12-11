@@ -69,3 +69,5 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Rovo on this site: NOT confirmed. Admin > AI and Rovo says Rovo features are available for all apps (nothing blocked), but Agents shows "No agents", the site picker has no options, and no Rovo chat button appears in Jira or Confluence. The Confluence editor does show "Ask Rovo" (site has a Confluence Premium trial banner). Cairn's agent and its 3 actions are therefore UNVERIFIED on a fresh site.
 - "Get Rovo" leads to a Teamwork Collection Premium trial switch screen (paid edition). Not clicked; needs Apex's yes.
 - JUDGES.md follow-up: judges need a site with Jira AND Confluence (the install link installs on both), and Rovo is optional.
+
+- Decision 11 Dec: did NOT start the Teamwork Collection Premium trial on cairn-judge-test ($0 today, then $29 per user/month after 30 days; its only use would be checking Cairn's Rovo agent on a fresh Rovo site). Rovo drafting is already verified on the dev site. JUDGES.md will say Rovo is optional and needs Rovo on the site. Revisit only if the video needs a second-site Rovo shot (then set a cancel reminder).
