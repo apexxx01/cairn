@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { GrantConfig, IssueLite, StatusCategory } from '../src/core/contracts';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, type SampleTask } from '../src/core/sample';
 
@@ -717,5 +719,21 @@ describe('grants index and getHome', () => {
     expect((await service.getHome()).sampleJob).toBeNull();
     m.getIssueBrief.mockResolvedValue({ key: 'READ-1', statusCategory: 'new' });
     expect((await service.getHome()).sampleJob).toMatchObject({ status: 'done' });
+  });
+});
+
+// ---- golden: a real (non-sample) epic is not touched by anything sample-only ----------------------------------------
+
+describe('a real epic stays exactly as it was', () => {
+  it('its saved set-up and its built page match the stored golden, byte for byte', async () => {
+    // Fixed work: the original sample items, so adding sample-only items later cannot move this.
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks.filter((t) => !t.labels.includes('volunteer-active')), 2);
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    const actual = `${JSON.stringify({ grant, adf: toAdf(model, { siteBaseUrl: SITE }) }, null, 1)}\n`;
+    const file = path.join(__dirname, 'golden', 'real-epic.json');
+    if (process.env.UPDATE_GOLDEN || !fs.existsSync(file)) fs.writeFileSync(file, actual);
+    expect(actual).toBe(fs.readFileSync(file, 'utf8'));
   });
 });
