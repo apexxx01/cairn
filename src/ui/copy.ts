@@ -23,6 +23,10 @@ export interface ProfileOption {
   id: string;
   name: string;
   shortName: string;
+  /** True for funders the user added (see "Add a funder"). */
+  custom?: boolean;
+  measureCount?: number;
+  questionCount?: number;
 }
 export interface SpaceOption {
   id: string;

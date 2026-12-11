@@ -50,6 +50,8 @@ import {
 import type { ApiError, ApiResult, PanelState, PeriodChoice, PeriodForm, ProfileOption, SpaceOption } from './copy';
 import { SampleLoader } from './sample-loader';
 import { MeasuresSection } from './measures';
+import { FundersSection } from './funders';
+import { pickerLabel } from './funders-copy';
 import { likelyNeedsNudge } from './measures-copy';
 
 // ---------------------------------------------------------------------------
@@ -120,10 +122,13 @@ function SetupForm(props: {
   submitLabel: string;
   onSubmit: (v: { funderIds: string[]; period: unknown; programmeName: string }) => void;
   onCancel?: () => void;
+  call: typeof call;
+  /** Reload the card so the picker lists funders that were just added or removed. */
+  onFundersChanged: () => Promise<void>;
 }) {
   const { profiles, today } = props;
   const [funders, setFunders] = useState<Opt[]>(
-    profiles.filter((p) => props.initialFunderIds.includes(p.id)).map((p) => ({ label: p.shortName, value: p.id })),
+    profiles.filter((p) => props.initialFunderIds.includes(p.id)).map((p) => ({ label: pickerLabel(p), value: p.id })),
   );
   const [name, setName] = useState(props.initialName);
   const [choice, setChoice] = useState<PeriodChoice>('thisQuarter');
@@ -137,7 +142,7 @@ function SetupForm(props: {
     if (!name && props.initialName) setName(props.initialName);
   }, [props.initialName]);
 
-  const funderOptions: Opt[] = profiles.map((p) => ({ label: p.shortName, value: p.id }));
+  const funderOptions: Opt[] = profiles.map((p) => ({ label: pickerLabel(p), value: p.id }));
   const pOpts = periodOptions(today);
   const form: PeriodForm = { choice, grantStart, from, to };
   const period = periodSpecFor(form, today);
@@ -154,6 +159,13 @@ function SetupForm(props: {
           value={funders}
           placeholder="Choose one or more funder profiles"
           onChange={(v: Opt[] | null) => setFunders(v ?? [])}
+        />
+        <FundersSection
+          profiles={profiles}
+          call={props.call}
+          onAdded={(f) => setFunders((cur) => [...cur.filter((o) => o.value !== f.id), { label: `${f.name} (yours)`, value: f.id }])}
+          onRemoved={(id) => setFunders((cur) => cur.filter((o) => o.value !== id))}
+          onChanged={props.onFundersChanged}
         />
       </Stack>
 
@@ -402,6 +414,8 @@ const App = () => {
             submitLabel={editingGrant ? 'Save' : 'Set up'}
             onSubmit={setup}
             onCancel={editingGrant ? () => setEditing(false) : undefined}
+            call={call}
+            onFundersChanged={load}
           />
         </Box>
         {!editingGrant ? (
