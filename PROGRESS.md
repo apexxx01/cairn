@@ -45,3 +45,9 @@ Round 3 ranked fixes: install link + 2-min video +8 to +10; one real nonprofit q
 
 ## Do this first (second clean site, then video)
 Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.md (decide on RBC6-65 and RBC6-58, recapture screenshots at 1440p).
+
+## 11 Dec update: judge link is live
+- Distribution for app 9d640e09 is "Sharing with anyone", Jira + Confluence ticked, vendor details filled (support email, privacy and terms on apexxx01.github.io/cairn-site, personal data = Yes).
+- The link is saved outside the repo in keys-private/judge-install-link.txt. Do not put it in the repo until submission. Never click "Generate new link".
+- Checked (observe only, nothing installed): the link opens the install page for "cairn", by the vendor name, for Confluence and Jira. It lists these permissions: view Jira issue data, create and manage issues, view user profiles, manage Jira global settings, manage project settings, view and create/update pages, view spaces, app storage. The two broad ones (global settings, project settings) are the sample-loader scopes; the listing/privacy answers must explain them (docs/FORGE_AUDIT.md).
+- NOT yet done: an install through the link on a clean second site (the real judge-path test).
