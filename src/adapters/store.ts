@@ -2,7 +2,8 @@
 import { kvs } from '@forge/kvs';
 import { getPageProperty, setPageProperty } from './confluence';
 import { getIssueProperty, setIssueProperty } from './jira';
-import type { GrantConfig } from '../core/contracts';
+import type { FunderProfile, GrantConfig } from '../core/contracts';
+import { MAX_CUSTOM_FUNDERS, MAX_LIBRARY_BYTES, isCustomFunderId, parseStoredFunder, parseStoredLibrary } from '../core/customFunders';
 import type { SampleJob } from '../core/sampleJob';
 
 export interface ReportLink {
@@ -32,6 +33,8 @@ const SETTINGS_KEY = 'settings';
 const jobKey = (id: string) => `job:${id}`;
 const CURRENT_SAMPLE_KEY = 'sample:current';
 const GRANTS_INDEX_KEY = 'grants:index';
+const CUSTOM_FUNDERS_KEY = 'funders:custom';
+const funderSnapshotKey = (epicKey: string, funderId: string) => `funder:${epicKey}:${funderId}`;
 export const GRANTS_INDEX_MAX = 50;
 
 // ---------------------------------------------------------------------------
@@ -50,6 +53,7 @@ export const GRANTS_INDEX_MAX = 50;
 
 const GRANT_PROP = 'cairn.grant';
 const linkProp = (funderId: string) => `cairn.link.${funderId}`;
+const funderProp = (funderId: string) => `cairn.funder.${funderId}`;
 const PAGE_PROP = 'cairn-binding';
 
 interface Stamped<T> {
@@ -115,6 +119,41 @@ export async function getReportLink(epicKey: string, funderId: string): Promise<
 
 export async function saveReportLink(epicKey: string, funderId: string, link: ReportLink): Promise<void> {
   await writeBoth(epicKey, linkProp(funderId), linkKey(epicKey, funderId), link);
+}
+
+// ---------------------------------------------------------------------------
+// Funders the user added ("Add a funder")
+//
+// Two layers, for the same reason grants have two copies:
+//   * the SITE LIST, in this installation's KVS (`funders:custom`): what the funder picker offers. Only the Jira
+//     panel and the Cairn home page use it, so the per-installation isolation does not matter.
+//   * a per-epic SNAPSHOT of each custom funder a grant uses (`cairn.funder.<id>` on the epic + a KVS mirror, written
+//     the same way as report links). Report CI and Rovo run from Confluence, where the site list is invisible, and
+//     a report keeps working after its funder is removed from the list.
+// Everything read back is re-validated: an issue property can be edited by anyone who can edit the epic.
+// ---------------------------------------------------------------------------
+
+export async function getCustomFunders(): Promise<FunderProfile[]> {
+  return parseStoredLibrary(await kvs.get<unknown>(CUSTOM_FUNDERS_KEY));
+}
+
+/** Writes the whole list. Refuses past the site cap or the storage budget, so a caller can't overflow a KVS value. */
+export async function saveCustomFunders(list: FunderProfile[]): Promise<void> {
+  if (list.length > MAX_CUSTOM_FUNDERS) throw new Error(`At most ${MAX_CUSTOM_FUNDERS} custom funders`);
+  if (new TextEncoder().encode(JSON.stringify(list)).length > MAX_LIBRARY_BYTES) throw new Error('Custom funders are too large to store');
+  await kvs.set(CUSTOM_FUNDERS_KEY, list);
+}
+
+export async function getFunderSnapshot(epicKey: string, funderId: string): Promise<FunderProfile | null> {
+  if (!isCustomFunderId(funderId)) return null;
+  const raw = await readNewest<unknown>(epicKey, funderProp(funderId), funderSnapshotKey(epicKey, funderId));
+  const profile = parseStoredFunder(raw);
+  return profile && profile.id === funderId ? profile : null;
+}
+
+export async function saveFunderSnapshot(epicKey: string, profile: FunderProfile): Promise<void> {
+  if (!isCustomFunderId(profile.id)) throw new Error(`Not a custom funder id: ${profile.id}`);
+  await writeBoth(epicKey, funderProp(profile.id), funderSnapshotKey(epicKey, profile.id), profile);
 }
 
 export async function getPageBinding(pageId: string): Promise<PageBinding | null> {

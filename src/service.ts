@@ -5,6 +5,7 @@
 import type {
   CiResult,
   EvalContext,
+  FunderProfile,
   GrantConfig,
   MetricDef,
   MetricResult,
@@ -31,7 +32,8 @@ import {
 } from './core/measures';
 import { localDate, resolvePeriod } from './core/period';
 import { compareKeys, summarize, type ProofRow, type ProofSummary } from './core/proof';
-import { METRIC_LIBRARY, PARTICIPANTS_FIELD, PROFILES, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
+import { METRIC_LIBRARY, PARTICIPANTS_FIELD, PROFILES, UNIVERSAL_METRIC_IDS, defaultGrantConfig, getProfile, profileMetricIds } from './core/profiles';
+import { MAX_CUSTOM_FUNDERS, capacityProblem, isCustomFunderId, newCustomFunderId, validateCustomFunder } from './core/customFunders';
 import { extractNarratives } from './core/narrative';
 import { httpUrlOrNull, toAdf, type AdfNode } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
@@ -59,12 +61,16 @@ import {
 } from './adapters/jira';
 import {
   getCurrentSampleJobId,
+  getCustomFunders,
+  getFunderSnapshot,
   getGrant,
   getGrantsIndex,
   getJob,
   getPageBinding,
   getReportLink,
   getSettings,
+  saveCustomFunders,
+  saveFunderSnapshot,
   saveGrant,
   saveReportLink,
   savePageBinding,
@@ -135,14 +141,38 @@ function requireGrant(grant: GrantConfig | null, epicKey: string): GrantConfig {
   return grant;
 }
 
-function requireFunder(grant: GrantConfig, funderId: string) {
-  const profile = getProfile(funderId);
+/** Every funder a grant uses, by id: the built-in ones, and the ones the user added (read from the epic's copy). */
+type Profiles = ReadonlyMap<string, FunderProfile>;
+
+async function loadProfiles(epicKey: string, funderIds: readonly string[]): Promise<Profiles> {
+  const out = new Map<string, FunderProfile>();
+  await Promise.all(
+    funderIds.map(async (id) => {
+      const builtIn = getProfile(id);
+      if (builtIn) return void out.set(id, builtIn);
+      if (!isCustomFunderId(id)) return;
+      try {
+        const p = await getFunderSnapshot(epicKey, id);
+        if (p) out.set(id, p);
+      } catch (e) {
+        console.warn('cairn: could not read a custom funder', epicKey, id, e instanceof Error ? e.message : String(e));
+      }
+    }),
+  );
+  return out;
+}
+
+function requireFunder(grant: GrantConfig, funderId: string, profiles: Profiles) {
+  const profile = profiles.get(funderId);
   if (!profile || !grant.funderIds.includes(funderId)) {
+    const lost = isCustomFunderId(funderId) && grant.funderIds.includes(funderId);
     throw new CairnError(
       'unknown_funder',
       404,
       `Funder ${funderId} is not set up for ${grant.epicKey}`,
-      `That funder isn't set up for this epic. Set up: ${grant.funderIds.map((id) => getProfile(id)?.shortName ?? id).join(', ') || 'none yet'}.`,
+      lost
+        ? "Cairn can't read this funder's details any more. Open the Cairn panel on the epic, choose the funder again and save."
+        : `That funder isn't set up for this epic. Set up: ${grant.funderIds.map((id) => profiles.get(id)?.shortName ?? id).join(', ') || 'none yet'}.`,
     );
   }
   return profile;
@@ -209,6 +239,7 @@ interface Prep {
   period: Period;
   ctx: EvalContext;
   participantsFieldId: string | null;
+  profiles: Profiles;
 }
 
 const FIELD_RECHECK_MS = 5 * 60 * 1000;
@@ -270,8 +301,8 @@ function extraFieldNames(grant: GrantConfig): string[] {
  * `allNumberFields` is for the Measures editor: fetch every number field on the site with the epic's issues, so the
  * scan can list them and a preview can use any of them. Otherwise only fields a saved measure sums are fetched.
  */
-async function prepare(epicKey: string, grant: GrantConfig, opts: { allNumberFields?: boolean } = {}): Promise<Prep> {
-  const [clock, fieldId] = await Promise.all([siteClock(), participantsFieldId()]);
+async function prepare(epicKey: string, grant: GrantConfig, opts: { allNumberFields?: boolean; profiles?: Profiles } = {}): Promise<Prep> {
+  const [clock, fieldId, profiles] = await Promise.all([siteClock(), participantsFieldId(), opts.profiles ?? loadProfiles(epicKey, grant.funderIds)]);
   const aliases: Record<string, string> = fieldId ? { [fieldId]: PARTICIPANTS_FIELD } : {};
   const ids: string[] = fieldId ? [fieldId] : [];
   const wanted = extraFieldNames(grant);
@@ -291,12 +322,12 @@ async function prepare(epicKey: string, grant: GrantConfig, opts: { allNumberFie
   const issues = await fetchEpicTree(epicKey, ids, aliases);
   const period = resolveGrantPeriod(grant.period, clock.today);
   const ctx: EvalContext = { epicKey, issues, period, siteBaseUrl: clock.site, parentJql: 'parent', timezone: clock.timezone };
-  return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx, participantsFieldId: fieldId };
+  return { grant, site: clock.site, timezone: clock.timezone, today: clock.today, now: clock.now, period, ctx, participantsFieldId: fieldId, profiles };
 }
 
 function ledgerFor(prep: Prep, funderId: string): ReportModel {
   const { grant, ctx } = prep;
-  const profile = requireFunder(grant, funderId);
+  const profile = requireFunder(grant, funderId, prep.profiles);
   const ids = profileMetricIds(profile);
   const results: Record<string, MetricResult> = {};
   for (const id of ids) {
@@ -320,8 +351,9 @@ function ledgerFor(prep: Prep, funderId: string): ReportModel {
 export async function computeLedger(epicKey: string, funderId: string): Promise<ReportModel> {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  requireFunder(grant, funderId);
-  return ledgerFor(await prepare(key, grant), funderId);
+  const profiles = await loadProfiles(key, grant.funderIds);
+  requireFunder(grant, funderId, profiles);
+  return ledgerFor(await prepare(key, grant, { profiles }), funderId);
 }
 
 // ---------------------------------------------------------------------------
@@ -389,20 +421,49 @@ export interface ReadinessState {
   missing: Array<Pick<MissingRow, 'metricId' | 'label' | 'reason' | 'ownerAccountId' | 'ownerName' | 'gapTaskKey'>>;
 }
 
+/** One funder as the picker lists it. Funders the user added carry `custom: true` and a short description. */
+export interface ProfileOption {
+  id: string;
+  name: string;
+  shortName: string;
+  custom?: true;
+  measureCount?: number;
+  questionCount?: number;
+}
+
+const countOfKind = (p: FunderProfile, kind: 'metric' | 'narrative'): number =>
+  p.sections.reduce((n, sec) => n + sec.items.filter((i) => i.kind === kind).length, 0);
+
+/** Built-in funders first, then the site's added funders, then any added funder this epic still uses but the site list no longer has. */
+function profileOptions(library: readonly FunderProfile[], inUse: Profiles | null): ProfileOption[] {
+  const mine = new Map(library.map((p) => [p.id, p] as const));
+  if (inUse) for (const p of inUse.values()) if (isCustomFunderId(p.id) && !mine.has(p.id)) mine.set(p.id, p);
+  return [
+    ...PROFILES.map((p): ProfileOption => ({ id: p.id, name: p.name, shortName: p.shortName })),
+    ...[...mine.values()].map(
+      (p): ProfileOption => ({ id: p.id, name: p.name, shortName: p.shortName, custom: true, measureCount: countOfKind(p, 'metric'), questionCount: countOfKind(p, 'narrative') }),
+    ),
+  ];
+}
+
 export async function getState(epicKey: string) {
   const key = assertIssueKey(epicKey);
   const warnings: string[] = [];
-  const [epic, grant, settings, spaces] = await Promise.all([
+  const [epic, grant, settings, spaces, library] = await Promise.all([
     getEpic(key),
     getGrant(key),
     getSettings(),
     settled(listSpacesAdapter(), [], () => warnings.push("Couldn't list Confluence spaces. Check that Cairn can read Confluence.")),
+    // The funder picker must still work if the list of added funders can't be read just now.
+    getCustomFunders().catch((): FunderProfile[] => {
+      warnings.push("Couldn't read the funders you added. The built-in funders still work.");
+      return [];
+    }),
   ]);
 
-  const profiles = PROFILES.map((p) => ({ id: p.id, name: p.name, shortName: p.shortName }));
   const base = {
     epic: { key: epic.key, summary: epic.summary, projectKey: epic.projectKey },
-    profiles,
+    profiles: profileOptions(library, null),
     spaces: spaces.map((s) => ({ id: s.id, key: s.key, name: s.name })),
     isSample: epic.labels.includes(SAMPLE_EPIC_LABEL),
     lastSpaceId: settings.defaultSpaceId ?? null,
@@ -411,6 +472,7 @@ export async function getState(epicKey: string) {
   if (!grant) return { ...base, grant: null, reports: {} as Record<string, ReportLink>, readiness: {} as Record<string, ReadinessState> };
 
   const prep = await prepare(key, grant);
+  base.profiles = profileOptions(library, prep.profiles);
   if (grantUsesParticipants(grant) && !prep.participantsFieldId) warnings.push(NO_PARTICIPANTS_WARNING);
   const reports: Record<string, ReportLink> = {};
   const readiness: Record<string, ReadinessState> = {};
@@ -449,6 +511,98 @@ export async function getState(epicKey: string) {
 }
 
 // ---------------------------------------------------------------------------
+// Add a funder: create, list, delete
+// ---------------------------------------------------------------------------
+
+export interface FunderSummary {
+  id: string;
+  name: string;
+  measureCount: number;
+  questionCount: number;
+  /** The wording each measure carries on the report, in order. */
+  measures: string[];
+  questions: string[];
+  /** Epics on this site that have this funder set up. */
+  usedOn: string[];
+}
+
+function summaryOf(p: FunderProfile, index: readonly GrantIndexEntry[]): FunderSummary {
+  const items = p.sections.flatMap((s) => s.items);
+  return {
+    id: p.id,
+    name: p.name,
+    measureCount: countOfKind(p, 'metric'),
+    questionCount: countOfKind(p, 'narrative'),
+    measures: items.flatMap((i) => (i.kind === 'metric' ? [i.label ?? METRIC_LIBRARY[i.metricId]?.label ?? i.metricId] : [])),
+    questions: items.flatMap((i) => (i.kind === 'narrative' ? [i.prompt] : [])),
+    usedOn: index.filter((e) => e.funderIds.includes(p.id)).map((e) => e.epicKey),
+  };
+}
+
+async function indexOrEmpty(): Promise<GrantIndexEntry[]> {
+  try {
+    return await getGrantsIndex();
+  } catch {
+    return [];
+  }
+}
+
+/** The funders this site added, plus what the "Add a funder" form needs: the measures a funder can ask for. */
+export async function listFunders() {
+  const [library, index] = await Promise.all([getCustomFunders(), indexOrEmpty()]);
+  return {
+    funders: library.map((p) => summaryOf(p, index)),
+    max: MAX_CUSTOM_FUNDERS,
+    measureOptions: Object.values(METRIC_LIBRARY).map((d) => ({
+      id: d.id,
+      label: d.label,
+      unit: d.unit ?? null,
+      description: d.description ?? null,
+      universal: UNIVERSAL_METRIC_IDS.includes(d.id),
+    })),
+  };
+}
+
+export async function createFunder(input: unknown) {
+  const library = await getCustomFunders();
+  const full = capacityProblem(library);
+  if (full) throw new CairnError('invalid_input', 400, 'Funder limit reached', full);
+  let id = newCustomFunderId(Math.random);
+  while (library.some((p) => p.id === id)) id = newCustomFunderId(Math.random);
+  const v = validateCustomFunder(input, { id, existing: library });
+  if (!v.ok) {
+    const first = v.problems[0] as { message: string };
+    throw new CairnError('invalid_input', 400, first.message, v.problems.map((p) => p.message).join(' '));
+  }
+  const tooBig = capacityProblem(library, v.profile);
+  if (tooBig) throw new CairnError('invalid_input', 400, 'Too much to store', tooBig);
+  await saveCustomFunders([...library, v.profile]);
+  return { funder: summaryOf(v.profile, []) };
+}
+
+/** Removes a funder from the site list. Refused while any epic uses it: they would lose it the next time their set-up is edited. */
+export async function deleteFunder(funderId: unknown) {
+  if (!isCustomFunderId(funderId)) {
+    throw new CairnError('invalid_input', 400, `Not a funder you added: ${String(funderId)}`, 'Only funders you added yourself can be removed.');
+  }
+  const [library, index] = await Promise.all([getCustomFunders(), indexOrEmpty()]);
+  const found = library.find((p) => p.id === funderId);
+  if (!found) throw new CairnError('not_found', 404, `No such funder: ${funderId}`, "That funder isn't in your list any more. Reload and try again.");
+  const users = index.filter((e) => e.funderIds.includes(funderId)).map((e) => e.epicKey);
+  if (users.length > 0) {
+    throw new CairnError('conflict', 409, `${found.name} is in use`, `${found.name} is set up on ${users.join(', ')}. Open that epic's Cairn card, change its funders, then remove ${found.name} here.`);
+  }
+  await saveCustomFunders(library.filter((p) => p.id !== funderId));
+  return { removed: funderId, name: found.name };
+}
+
+/** Short names for the funders on an epic, for chat replies (Rovo): the added ones come from the epic's own copy. */
+export async function funderShortNames(epicKey: string, funderIds: readonly string[]): Promise<Record<string, string>> {
+  const profiles = await loadProfiles(assertIssueKey(epicKey), funderIds);
+  return Object.fromEntries([...profiles.entries()].map(([id, p]) => [id, p.shortName]));
+}
+
+// ---------------------------------------------------------------------------
 // setupGrant
 // ---------------------------------------------------------------------------
 
@@ -466,18 +620,25 @@ async function setupGrantInternal(
   const key = assertIssueKey(epicKey);
   const funderIds = [...new Set(input.funderIds ?? [])];
   if (funderIds.length === 0) throw new CairnError('invalid_input', 400, 'No funders chosen', 'Pick at least one funder profile.');
+  const existing = await getGrant(key);
+  // Funders the user added come from the site list (or, if since removed from it, from this epic's own copy).
+  const custom: FunderProfile[] = [];
   for (const id of funderIds) {
-    if (!getProfile(id)) throw new CairnError('unknown_funder', 400, `Unknown funder profile: ${id}`, "That funder profile doesn't exist.");
+    if (getProfile(id)) continue;
+    const found = isCustomFunderId(id)
+      ? ((await getCustomFunders()).find((p) => p.id === id) ?? (existing?.funderIds.includes(id) ? await getFunderSnapshot(key, id) : null))
+      : null;
+    if (!found) throw new CairnError('unknown_funder', 400, `Unknown funder profile: ${id}`, "That funder profile doesn't exist.");
+    custom.push(found);
   }
   const clock = accountDefaults?.today ? null : await siteClock();
   const today = accountDefaults?.today ?? (clock as { today: string }).today;
   resolveGrantPeriod(input.period, today); // fail loudly on a bad period before saving anything
 
-  const existing = await getGrant(key);
   let programmeName = input.programmeName?.trim() || existing?.programmeName || accountDefaults?.programmeName;
   if (!programmeName) programmeName = (await getEpic(key)).summary;
 
-  const fresh = defaultGrantConfig({ epicKey: key, programmeName, funderIds, period: input.period, nowIso: nowIso() });
+  const fresh = defaultGrantConfig({ epicKey: key, programmeName, funderIds, period: input.period, nowIso: nowIso(), extraProfiles: custom });
   // Keep any customised measure definitions for measures still in use.
   for (const id of Object.keys(fresh.metrics)) {
     const kept = existing?.metrics[id];
@@ -486,6 +647,8 @@ async function setupGrantInternal(
   fresh.manual = existing?.manual ?? {};
   fresh.owners = existing?.owners ?? {};
   fresh.gapTasks = existing?.gapTasks ?? {};
+  // The epic keeps its own copy of each added funder before the grant points at it: Report CI and Rovo read it from there.
+  for (const p of custom) await saveFunderSnapshot(key, p);
   await saveGrant(fresh);
   // The Cairn home page lists grants from this index. A failed index write must not undo a saved set-up.
   try {
@@ -625,8 +788,9 @@ async function siblingSpaceId(epicKey: string, grant: GrantConfig, exceptFunderI
 export async function buildReport(epicKey: string, funderId: string, spaceId?: string | null) {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  requireFunder(grant, funderId);
-  const [prep, link, settings, epic] = await Promise.all([prepare(key, grant), getReportLink(key, funderId), getSettings(), getEpic(key)]);
+  const profiles = await loadProfiles(key, grant.funderIds);
+  requireFunder(grant, funderId, profiles);
+  const [prep, link, settings, epic] = await Promise.all([prepare(key, grant, { profiles }), getReportLink(key, funderId), getSettings(), getEpic(key)]);
   const model: ReportModel = { ...ledgerFor(prep, funderId), ...(epic.labels.includes(SAMPLE_EPIC_LABEL) ? { isSample: true } : {}) };
 
   // The remembered default space is in Forge storage, which Jira and Confluence do not share. A build started from
@@ -663,8 +827,9 @@ export async function whatsMissing(epicKey: string, funderId?: string | null) {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
   const ids = funderId ? [funderId] : grant.funderIds;
-  for (const id of ids) requireFunder(grant, id);
-  const prep = await prepare(key, grant);
+  const profiles = await loadProfiles(key, grant.funderIds);
+  for (const id of ids) requireFunder(grant, id, profiles);
+  const prep = await prepare(key, grant, { profiles });
   const funders = [];
   const every: MissingRow[] = [];
   for (const id of ids) {
@@ -706,8 +871,9 @@ export interface NarrativeFacts {
 export async function narrativeFacts(epicKey: string, funderId: string): Promise<NarrativeFacts> {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  requireFunder(grant, funderId);
-  const model = ledgerFor(await prepare(key, grant), funderId);
+  const profiles = await loadProfiles(key, grant.funderIds);
+  requireFunder(grant, funderId, profiles);
+  const model = ledgerFor(await prepare(key, grant, { profiles }), funderId);
   const figures: NarrativeFacts['figures'] = [];
   const missing: NarrativeFacts['missing'] = [];
   const seen = new Set<string>();
@@ -744,7 +910,7 @@ export async function narrativeFacts(epicKey: string, funderId: string): Promise
 export async function createGapTask(epicKey: string, funderId: string, metricId: string, assigneeAccountId?: string | null) {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  const profile = requireFunder(grant, funderId);
+  const profile = requireFunder(grant, funderId, await loadProfiles(key, grant.funderIds));
   const item = profile.sections.flatMap((s) => s.items).find((i) => i.kind === 'metric' && i.metricId === metricId);
   if (!item || item.kind !== 'metric') {
     throw new CairnError('invalid_input', 400, `${metricId} is not in ${funderId}`, "That measure isn't part of this funder's report.");
@@ -1011,10 +1177,10 @@ function libraryValidation(): ValidateOptions {
 }
 
 /** The measures a grant's funders report on, in profile order, with whether any funder requires each. */
-function grantMeasureIds(grant: GrantConfig): Array<{ id: string; required: boolean }> {
+function grantMeasureIds(grant: GrantConfig, profiles: Profiles): Array<{ id: string; required: boolean }> {
   const out = new Map<string, boolean>();
   for (const fid of grant.funderIds) {
-    const profile = getProfile(fid);
+    const profile = profiles.get(fid);
     if (!profile) continue;
     for (const section of profile.sections) {
       for (const item of section.items) {
@@ -1025,8 +1191,8 @@ function grantMeasureIds(grant: GrantConfig): Array<{ id: string; required: bool
   return [...out.entries()].map(([id, required]) => ({ id, required }));
 }
 
-function requireMeasure(grant: GrantConfig, metricId: string): MetricDef {
-  const known = grantMeasureIds(grant).some((m) => m.id === metricId);
+function requireMeasure(grant: GrantConfig, metricId: string, profiles: Profiles): MetricDef {
+  const known = grantMeasureIds(grant, profiles).some((m) => m.id === metricId);
   const base = grant.metrics[metricId] ?? METRIC_LIBRARY[metricId];
   if (!known || !base) {
     throw new CairnError('invalid_input', 400, `${metricId} is not a measure for ${grant.epicKey}`, "That measure isn't part of this epic's funder reports.");
@@ -1065,7 +1231,7 @@ export async function getMeasures(epicKey: string) {
   const grant = requireGrant(await getGrant(key), key);
   const prep = await prepare(key, grant, { allNumberFields: true });
   const scan = boardScan(prep);
-  const ids = grantMeasureIds(grant);
+  const ids = grantMeasureIds(grant, prep.profiles);
   const defs: Record<string, MetricDef> = {};
   for (const { id } of ids) {
     const d = grant.metrics[id] ?? METRIC_LIBRARY[id];
@@ -1107,8 +1273,9 @@ export async function getMeasures(epicKey: string) {
 export async function previewMeasure(epicKey: string, metricId: string, source: unknown): Promise<MeasurePreview> {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  const base = requireMeasure(grant, metricId);
-  const prep = await prepare(key, grant, { allNumberFields: true });
+  const profiles = await loadProfiles(key, grant.funderIds);
+  const base = requireMeasure(grant, metricId, profiles);
+  const prep = await prepare(key, grant, { allNumberFields: true, profiles });
   const clean = checkedSource(source, boardScan(prep));
   return previewOf({ ...base, source: clean }, metricId, prep);
 }
@@ -1159,8 +1326,9 @@ export function checkedManual(input: ManualInput, enteredBy: string | null, acco
 export async function setMeasure(epicKey: string, metricId: string, source: unknown, manual?: ManualInput): Promise<MeasureSaved> {
   const key = assertIssueKey(epicKey);
   let grant = requireGrant(await getGrant(key), key);
-  const base = requireMeasure(grant, metricId);
-  const prep = await prepare(key, grant, { allNumberFields: true });
+  const profiles = await loadProfiles(key, grant.funderIds);
+  const base = requireMeasure(grant, metricId, profiles);
+  const prep = await prepare(key, grant, { allNumberFields: true, profiles });
   const clean = checkedSource(source, boardScan(prep));
   if (clean.kind === 'manual' && manual) {
     const me = await currentUser();
@@ -1177,12 +1345,13 @@ export async function setMeasure(epicKey: string, metricId: string, source: unkn
 export async function resetMeasure(epicKey: string, metricId: string): Promise<MeasureSaved> {
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
-  requireMeasure(grant, metricId);
+  const profiles = await loadProfiles(key, grant.funderIds);
+  requireMeasure(grant, metricId, profiles);
   const lib = METRIC_LIBRARY[metricId];
   if (!lib) {
     throw new CairnError('invalid_input', 400, `No default for ${metricId}`, 'This measure has no default to go back to.');
   }
-  const prep = await prepare(key, grant);
+  const prep = await prepare(key, grant, { profiles });
   return saveMeasureDef(grant, metricId, structuredClone(lib), prep);
 }
 
@@ -1199,7 +1368,7 @@ export async function runProof(epicKey: string): Promise<{ rows: ProofRow[]; sum
   const key = assertIssueKey(epicKey);
   const grant = requireGrant(await getGrant(key), key);
   const prep = await prepare(key, grant);
-  const ids = [...new Set(grant.funderIds.flatMap((f) => profileMetricIds(requireFunder(grant, f))))];
+  const ids = [...new Set(grant.funderIds.flatMap((f) => profileMetricIds(requireFunder(grant, f, prep.profiles))))];
   const skipped: ProofSummary['skipped'] = [];
   const jobs: Array<{ metricId: string; label: string; jql: string; url: string | null; keys: string[]; truncated: boolean; value: number | null; unit: string | null }> = [];
   for (const id of ids) {

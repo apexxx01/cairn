@@ -62,6 +62,10 @@ vi.mock('../src/adapters/confluence', () => ({
 }));
 vi.mock('../src/adapters/store', () => ({
   getGrant: async (k: string) => db.kv.get(`grant:${k}`) ?? null,
+  getCustomFunders: async () => (await import('../src/core/customFunders')).parseStoredLibrary(structuredClone(db.kv.get('funders:custom'))),
+  saveCustomFunders: async (list: unknown) => void db.kv.set('funders:custom', structuredClone(list)),
+  getFunderSnapshot: async (e: string, f: string) => (await import('../src/core/customFunders')).parseStoredFunder(structuredClone(db.kv.get(`funder:${e}:${f}`))),
+  saveFunderSnapshot: async (e: string, p: { id: string }) => void db.kv.set(`funder:${e}:${p.id}`, structuredClone(p)),
   saveGrant: async (g: GrantConfig) => void db.kv.set(`grant:${g.epicKey}`, structuredClone(g)),
   getReportLink: async (e: string, f: string) => db.kv.get(`link:${e}:${f}`) ?? null,
   saveReportLink: async (e: string, f: string, l: unknown) => void db.kv.set(`link:${e}:${f}`, l),
