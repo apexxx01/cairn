@@ -156,6 +156,20 @@ describe('toAdf structure', () => {
     expect(s).toContain('Children enrolled');
     expect(s).not.toContain('(raw)');
   });
+  it('a hand-entered figure links to its source as "Open the source", never as a Jira search', () => {
+    const manual = res('sessions_run', 86, {
+      unit: 'sessions',
+      evidence: { jql: null, url: 'https://example.org/signin-sheet', issueKeys: [], truncated: false, note: 'Entered by hand by Tendai on 2026-12-09, not counted from Jira' },
+    });
+    const model = buildModel({
+      grant, profile, narratives: {}, unclassified: none, period, generatedAt: '2026-12-09T10:00:00.000+0000',
+      results: { children_enrolled: res('children_enrolled', 10), sessions_run: manual, attendance_rate: res('attendance_rate', 1), reading_gains: res('reading_gains', null) },
+    });
+    const text = JSON.stringify(toAdf(model, { siteBaseUrl: SITE }));
+    expect(text).toContain('Open the source');
+    expect(text).toContain('https://example.org/signin-sheet');
+    expect((text.match(/View in Jira/g) ?? []).length).toBe(2); // the two Jira-counted figures keep theirs
+  });
   it('narratives and placeholder; expand lists keys', () => {
     const s = JSON.stringify(doc);
     expect(s).toContain('First para.');

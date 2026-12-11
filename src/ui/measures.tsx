@@ -14,6 +14,7 @@ import {
   Heading,
   Inline,
   Label,
+  Link,
   Lozenge,
   Modal,
   ModalBody,
@@ -30,6 +31,7 @@ import {
   Text,
 } from '@forge/react';
 import type { MetricSource } from '../core/contracts';
+import { evidenceLink } from '../core/jiraLink';
 import { formToSource, sourceToForm, type MeasureForm } from '../core/measures';
 import { errorHint } from './copy';
 import type { ApiError, ApiResult } from './copy';
@@ -55,6 +57,16 @@ import {
 } from './measures-copy';
 import type { MeasureRowView, MeasuresView, PreviewView, SavedView } from './measures-copy';
 import { softCard } from './styles';
+
+/** "Open in Jira" for the exact search a figure was counted with; "Open the source" for a hand-entered one; nothing otherwise. */
+function SearchLink({ evidence }: { evidence: { jql: string | null; url: string | null } }) {
+  const link = evidenceLink(evidence);
+  return link ? (
+    <Link href={link.href} openNewTab>
+      {link.label}
+    </Link>
+  ) : null;
+}
 
 export type CallFn = <T = Record<string, never>>(fn: string, payload: Record<string, unknown>) => Promise<ApiResult<T>>;
 
@@ -297,6 +309,7 @@ function ChangeMeasure(props: {
                     <Text size="small" color="color.text.subtlest">
                       {preview.describe}
                     </Text>
+                    <SearchLink evidence={{ jql: preview.evidenceJql, url: preview.evidenceUrl }} />
                   </Stack>
                 </Box>
               ) : null}
@@ -451,6 +464,7 @@ export function MeasuresSection(props: {
                   </Text>
                   <Inline space="space.100" alignBlock="center">
                     <Button onClick={() => setEditing({ id: r.id, initial: r.source })}>Change</Button>
+                    <SearchLink evidence={{ jql: r.evidenceJql, url: r.evidenceUrl }} />
                   </Inline>
                 </Stack>
               </Box>

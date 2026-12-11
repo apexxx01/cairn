@@ -44,6 +44,7 @@ import {
   type Unclassified,
   type WindowOn,
 } from './contracts';
+import { jiraSearchUrl } from './jiraLink';
 import { describeAssignees, describeCount, describeField, STATUS_CATEGORY_NAME } from './evidenceText';
 import { inPeriod, localDate } from './period';
 
@@ -273,7 +274,7 @@ export function evaluate(def: MetricDef | undefined, metricId: string, ctx: Eval
 
   const selected = selectIssues(src, ctx);
   const jql = jqlFor(src, ctx);
-  const url = `${ctx.siteBaseUrl.replace(/\/+$/, '')}/issues/?jql=${encodeURIComponent(jql)}`;
+  const url = jiraSearchUrl(ctx.siteBaseUrl, jql);
   const { keys, truncated } = capKeys(sortedKeys(selected));
   const issues = evidenceIssues(selected, src.kind === 'field' ? src.field : null);
   const evidence = (note: string): Evidence => ({ jql, url, issueKeys: keys, truncated, note, issues, totalIssues: selected.length });

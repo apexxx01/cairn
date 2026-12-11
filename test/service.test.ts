@@ -253,6 +253,26 @@ describe('getState', () => {
     expect(s.readiness.community_foundation?.missing[0]).toMatchObject({ metricId: 'reading_level_gains' });
     expect(s.readiness.generic?.pct).toBe(100);
   });
+
+  it('each missing figure carries the Jira search it was counted with, the same one the ledger used', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const s = await service.getState(EPIC);
+    const gap = s.readiness.community_foundation!.missing[0]!;
+    expect(gap.metricId).toBe('reading_level_gains');
+    const ledger = await service.computeLedger(EPIC, 'community_foundation');
+    const evidence = ledger.sections.flatMap((x) => x.rows).find((r) => r.result.metricId === 'reading_level_gains')!.result.evidence;
+    expect(gap.searchUrl).toBe(evidence.url);
+    expect(new URL(gap.searchUrl as string).searchParams.get('jql')).toBe(evidence.jql);
+  });
+
+  it('a measure nobody can count from Jira has no search to open', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    grant.metrics.reading_level_gains = { ...grant.metrics.reading_level_gains!, source: { kind: 'manual' } };
+    db.kv.set(`grant:${EPIC}`, grant);
+    const s = await service.getState(EPIC);
+    expect(s.readiness.community_foundation!.missing.find((x) => x.metricId === 'reading_level_gains')!.searchUrl).toBeNull();
+  });
 });
 
 describe('getState when the Participants field changes under us', () => {

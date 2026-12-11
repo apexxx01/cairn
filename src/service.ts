@@ -38,6 +38,7 @@ import { extractNarratives } from './core/narrative';
 import { httpUrlOrNull, toAdf, type AdfNode } from './core/render/adf';
 import { buildModel, rowLabel } from './core/render/model';
 import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_PROGRAMME_NAME, SAMPLE_VOLUNTEER_TUTORS, samplePeriod, type SampleTask } from './core/sample';
+import { evidenceLink } from './core/jiraLink';
 import { toJobView, isActive as isJobActive, type JobView } from './core/sampleJob';
 import { getPageAdf, listSpaces as listSpacesAdapter, upsertPage } from './adapters/confluence';
 import { CairnError, assertIssueKey, assertProjectKey } from './adapters/errors';
@@ -372,7 +373,15 @@ export interface MissingRow {
   ownerName: string | null;
   gapTaskKey: string | null;
   gapTaskUrl: string | null;
+  /** The Jira search this figure was (or would be) counted with, so the empty result can be seen in Jira. Null for a hand-entered measure. */
+  searchUrl: string | null;
   suggestion: string;
+}
+
+/** The Jira search address for a figure, only when it really is a Jira search. */
+function searchUrlOf(evidence: MetricResult['evidence']): string | null {
+  const link = evidenceLink(evidence);
+  return link && link.isJira ? link.href : null;
 }
 
 function missingRowsOf(model: ReportModel, grant: GrantConfig, site: string): MissingRow[] {
@@ -395,6 +404,7 @@ function missingRowsOf(model: ReportModel, grant: GrantConfig, site: string): Mi
       ownerName: null,
       gapTaskKey: r.gapTaskKey,
       gapTaskUrl: r.gapTaskKey ? issueUrl(site, r.gapTaskKey) : null,
+      searchUrl: searchUrlOf(r.evidence),
       suggestion: describeLogAction(grant.metrics[r.metricId], grant.epicKey, model.period.label, rowLabel(row)),
     });
   }
@@ -418,7 +428,7 @@ export interface ReadinessState {
   requiredOk: number;
   requiredTotal: number;
   unclassifiedCount: number;
-  missing: Array<Pick<MissingRow, 'metricId' | 'label' | 'reason' | 'ownerAccountId' | 'ownerName' | 'gapTaskKey'>>;
+  missing: Array<Pick<MissingRow, 'metricId' | 'label' | 'reason' | 'ownerAccountId' | 'ownerName' | 'gapTaskKey' | 'searchUrl'>>;
 }
 
 /** One funder as the picker lists it. Funders the user added carry `custom: true` and a short description. */

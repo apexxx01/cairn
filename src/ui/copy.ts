@@ -46,6 +46,8 @@ export interface MissingItem {
   ownerAccountId: string | null;
   ownerName?: string | null;
   gapTaskKey: string | null;
+  /** Jira search behind the figure, for "Open in Jira". Absent for a hand-entered measure. */
+  searchUrl?: string | null;
 }
 export interface ReadinessInfo {
   pct: number;
@@ -183,6 +185,7 @@ export interface GapGroup {
   ownerAccountId: string | null;
   ownerName: string | null;
   gapTaskKey: string | null;
+  searchUrl: string | null;
   /** Funder ids that need this measure; the first one is used to file the task. */
   funderIds: string[];
 }
@@ -197,6 +200,7 @@ export function groupGaps(funderIds: string[], readiness: Record<string, Readine
         g.gapTaskKey = g.gapTaskKey ?? m.gapTaskKey ?? null;
         g.ownerAccountId = g.ownerAccountId ?? m.ownerAccountId ?? null;
         g.ownerName = g.ownerName ?? m.ownerName ?? null;
+        g.searchUrl = g.searchUrl ?? m.searchUrl ?? null;
       } else {
         byId.set(m.metricId, {
           metricId: m.metricId,
@@ -205,6 +209,7 @@ export function groupGaps(funderIds: string[], readiness: Record<string, Readine
           ownerAccountId: m.ownerAccountId ?? null,
           ownerName: m.ownerName ?? null,
           gapTaskKey: m.gapTaskKey ?? null,
+          searchUrl: m.searchUrl ?? null,
           funderIds: [fid],
         });
       }
