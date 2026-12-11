@@ -17,6 +17,7 @@ import ForgeReconciler, {
 } from '@forge/react';
 import { invoke } from '@forge/bridge';
 import type { CiNarrative, CiResult, CiRow } from '../core/contracts';
+import { evidenceLink } from '../core/jiraLink';
 import {
   CI_WORDS_NOTE,
   CI_WRITTEN_TITLE,
@@ -63,10 +64,10 @@ async function runCheck(pageId: string): Promise<Outcome> {
 }
 
 function EvidenceLink({ row }: { row: CiRow }) {
-  const url = row.evidence?.url;
-  return url ? (
-    <Link href={url} openNewTab>
-      See the work
+  const link = evidenceLink(row.evidence);
+  return link ? (
+    <Link href={link.href} openNewTab>
+      {link.label}
     </Link>
   ) : (
     <Text color="color.text.subtlest">None</Text>

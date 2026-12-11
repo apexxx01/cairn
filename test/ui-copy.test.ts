@@ -75,6 +75,17 @@ describe('gap copy', () => {
     expect(g[0]?.gapTaskKey).toBe('READ-9');
     expect(groupGaps([], {})).toEqual([]);
   });
+  it('a gap carries the Jira search behind it (the first one any funder has), or null', () => {
+    const miss = (searchUrl?: string | null) => ({ metricId: 'gains', label: 'Reading gains', reason: 'noData', ownerAccountId: null, gapTaskKey: null, ...(searchUrl === undefined ? {} : { searchUrl }) });
+    const state = (u1?: string | null, u2?: string | null) =>
+      groupGaps(['a', 'b'], {
+        a: { pct: 0, requiredOk: 0, requiredTotal: 1, missing: [miss(u1)] },
+        b: { pct: 0, requiredOk: 0, requiredTotal: 1, missing: [miss(u2)] },
+      });
+    expect(state('https://x/issues/?jql=a', 'https://x/issues/?jql=b')[0]?.searchUrl).toBe('https://x/issues/?jql=a');
+    expect(state(null, 'https://x/issues/?jql=b')[0]?.searchUrl).toBe('https://x/issues/?jql=b');
+    expect(state()[0]?.searchUrl).toBeNull();
+  });
   it('neededFor handles 0, 1, 2 and many', () => {
     expect(neededFor([])).toBe('');
     expect(neededFor(['A'])).toBe('Needed for A');

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { GrantConfig, IssueLite, StatusCategory } from '../src/core/contracts';
-import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, type SampleTask } from '../src/core/sample';
+import { SAMPLE_EPIC_LABEL, SAMPLE_GAP_FILL, SAMPLE_PROGRAMME, SAMPLE_VOLUNTEER_LABEL, SAMPLE_PEOPLE, type SampleTask } from '../src/core/sample';
 
 const SITE = 'https://reading-buddies.atlassian.net';
 const EPIC = 'READ-1';
@@ -37,6 +39,7 @@ const m = vi.hoisted(() => ({
   upsertPage: vi.fn(),
   getPageAdf: vi.fn(),
   listSpaces: vi.fn(),
+  runJqlKeys: vi.fn(),
 }));
 
 vi.mock('../src/adapters/jira', () => ({
@@ -54,6 +57,7 @@ vi.mock('../src/adapters/jira', () => ({
   getEpic: m.getEpic,
   canAdminister: m.canAdminister,
   listCreatableProjects: m.listCreatableProjects,
+  runJqlKeys: m.runJqlKeys,
 }));
 vi.mock('../src/adapters/confluence', () => ({
   listSpaces: m.listSpaces,
@@ -248,6 +252,26 @@ describe('getState', () => {
     expect(s.readiness.community_foundation).toMatchObject({ requiredOk: 3, requiredTotal: 4 });
     expect(s.readiness.community_foundation?.missing[0]).toMatchObject({ metricId: 'reading_level_gains' });
     expect(s.readiness.generic?.pct).toBe(100);
+  });
+
+  it('each missing figure carries the Jira search it was counted with, the same one the ledger used', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const s = await service.getState(EPIC);
+    const gap = s.readiness.community_foundation!.missing[0]!;
+    expect(gap.metricId).toBe('reading_level_gains');
+    const ledger = await service.computeLedger(EPIC, 'community_foundation');
+    const evidence = ledger.sections.flatMap((x) => x.rows).find((r) => r.result.metricId === 'reading_level_gains')!.result.evidence;
+    expect(gap.searchUrl).toBe(evidence.url);
+    expect(new URL(gap.searchUrl as string).searchParams.get('jql')).toBe(evidence.jql);
+  });
+
+  it('a measure nobody can count from Jira has no search to open', async () => {
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    grant.metrics.reading_level_gains = { ...grant.metrics.reading_level_gains!, source: { kind: 'manual' } };
+    db.kv.set(`grant:${EPIC}`, grant);
+    const s = await service.getState(EPIC);
+    expect(s.readiness.community_foundation!.missing.find((x) => x.metricId === 'reading_level_gains')!.searchUrl).toBeNull();
   });
 });
 
@@ -717,5 +741,125 @@ describe('grants index and getHome', () => {
     expect((await service.getHome()).sampleJob).toBeNull();
     m.getIssueBrief.mockResolvedValue({ key: 'READ-1', statusCategory: 'new' });
     expect((await service.getHome()).sampleJob).toMatchObject({ status: 'done' });
+  });
+});
+
+// ---- golden: a real (non-sample) epic is not touched by anything sample-only ----------------------------------------
+
+describe('a real epic stays exactly as it was', () => {
+  it('its saved set-up and its built page match the stored golden, byte for byte', async () => {
+    // Fixed work: the original sample items, so adding sample-only items later cannot move this.
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks.filter((t) => !t.labels.includes('volunteer-active')), 2);
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    const actual = `${JSON.stringify({ grant, adf: toAdf(model, { siteBaseUrl: SITE }) }, null, 1)}\n`;
+    const file = path.join(__dirname, 'golden', 'real-epic.json');
+    if (process.env.UPDATE_GOLDEN || !fs.existsSync(file)) fs.writeFileSync(file, actual);
+    expect(actual).toBe(fs.readFileSync(file, 'utf8'));
+  });
+});
+
+// ---- the sample's volunteer figure --------------------------------------------------------------------------------
+
+describe('sample program: a believable volunteer count', () => {
+  const TODAY = '2026-12-09';
+  const volunteerRow = (model: Awaited<ReturnType<typeof service.computeLedger>>) =>
+    model.sections.flatMap((sec) => sec.rows).find((r) => r.result.metricId === 'volunteer_tutors')!.result;
+
+  it('the roster has one done item per volunteer, appended last', () => {
+    const tasks = SAMPLE_PROGRAMME.tasks;
+    const roster = tasks.filter((t) => t.labels.includes(SAMPLE_VOLUNTEER_LABEL));
+    expect(roster).toHaveLength(SAMPLE_PEOPLE.volunteers.length);
+    expect(tasks.slice(-roster.length)).toEqual(roster);
+    for (const [i, v] of SAMPLE_PEOPLE.volunteers.entries()) {
+      expect(roster[i]!.summary).toContain(v.displayName);
+      expect(roster[i]!.statusCategory).toBe('done');
+      expect(roster[i]!.labels).toEqual([SAMPLE_VOLUNTEER_LABEL]);
+    }
+  });
+
+  it('a freshly set-up sample epic counts the roster: 5 tutors, not 1', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    expect(grant.metrics.volunteer_tutors!.source).toEqual({
+      kind: 'count',
+      filter: { labelsAny: ['volunteer-active'], statusCategories: ['done'] },
+      windowOn: 'resolved',
+    });
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    const r = volunteerRow(model);
+    expect(r.value).toBe(5);
+    expect(r.status).toBe('ok');
+    // What was counted is what the sentence says: roster items, not people.
+    expect(r.evidence.note).toBe('5 issues labeled volunteer-active were marked Done between 1 Oct and 9 Dec 2026.');
+    expect(r.evidence.jql).toBe(
+      `parent = ${EPIC} AND statusCategory in ("Done") AND labels in ("volunteer-active") AND resolved >= "2026-10-01" AND resolved < "2026-12-10"`,
+    );
+    expect(r.evidence.issueKeys).toHaveLength(5);
+  });
+
+  it('the other sample figures are unchanged (214 children, 15 sessions)', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    const get = (id: string) => model.sections.flatMap((sec) => sec.rows).find((r) => r.result.metricId === id)!.result.value;
+    expect(get('children_enrolled')).toBe(214);
+    expect(get('sessions_delivered')).toBe(15);
+  });
+
+  it('a sample epic whose own definition the user changed keeps it', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    await service.setMeasure(EPIC, 'volunteer_tutors', { kind: 'distinctAssignees', filter: { labelsAny: ['session'] }, windowOn: 'none' });
+    const mine = structuredClone((db.kv.get(`grant:${EPIC}`) as GrantConfig).metrics.volunteer_tutors);
+    await service.setupSampleGrant(EPIC, TODAY);
+    expect((db.kv.get(`grant:${EPIC}`) as GrantConfig).metrics.volunteer_tutors).toEqual(mine);
+  });
+
+  it('Reset to default on the sample returns the built-in measure', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    await service.resetMeasure(EPIC, 'volunteer_tutors');
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    expect(volunteerRow(model).value).toBe(1);
+  });
+
+  it('Report CI passes on a built sample report, then catches a hand-typed volunteer number', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    const built = await service.buildReport(EPIC, 'community_foundation', '9');
+    expect((await service.ciCheck(built.pageId)).status).toBe('pass');
+    const doc = JSON.stringify(db.pages.get(built.pageId)!.adf);
+    expect(doc).toContain('5 issues labeled volunteer-active');
+  });
+
+  it('Run proof sends the same search the figure was counted with, and agrees when Jira returns the same issues', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupSampleGrant(EPIC, TODAY);
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    const evidence = volunteerRow(model).evidence;
+    m.runJqlKeys.mockImplementation(async (jql: string) => {
+      // The oracle answers from the issue list by what the search says, independent of the ledger.
+      const wantsRoster = jql.includes('labels in ("volunteer-active")');
+      return wantsRoster ? db.issues.filter((i) => i.labels.includes('volunteer-active')).map((i) => i.key) : [];
+    });
+    const proof = await service.runProof(EPIC);
+    const row = proof.rows.find((r) => r.metricId === 'volunteer_tutors')!;
+    expect(m.runJqlKeys).toHaveBeenCalledWith(evidence.jql);
+    expect(row.jql).toBe(evidence.jql);
+    expect(row.url).toBe(evidence.url);
+    expect(row.agree).toBe(true);
+    expect(row.cairnCount).toBe(5);
+  });
+
+  it('a real epic never gets the sample definition, even with every sample item on it', async () => {
+    db.issues = toIssues(SAMPLE_PROGRAMME.tasks, 2);
+    await service.setupGrant(EPIC, SETUP);
+    const grant = db.kv.get(`grant:${EPIC}`) as GrantConfig;
+    expect(grant.metrics.volunteer_tutors).toEqual((await import('../src/core/profiles')).METRIC_LIBRARY.volunteer_tutors);
+    const model = await service.computeLedger(EPIC, 'community_foundation');
+    expect(volunteerRow(model).value).toBe(1);
   });
 });

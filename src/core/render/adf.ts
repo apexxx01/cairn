@@ -291,7 +291,8 @@ export function toAdf(model: ReportModel, opts: { siteBaseUrl: string; keep?: Re
     const evidenceHref = httpUrlOrNull(r.evidence.url);
     if (evidenceHref) {
       inline.push(text(' '));
-      inline.push(text('View in Jira', [link(evidenceHref)]));
+      // A hand-entered figure has no Jira search: its link is the source the owner gave, and says so.
+      inline.push(text(r.evidence.jql === null ? 'Open the source' : 'View in Jira', [link(evidenceHref)]));
     }
     return { type: 'tableCell', content: [para(...inline)] };
   };

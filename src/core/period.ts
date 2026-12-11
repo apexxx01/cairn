@@ -56,6 +56,24 @@ function human(date: IsoDate, withYear: boolean): string {
   return `${d} ${MONTHS[m - 1]}${withYear ? ` ${y}` : ''}`;
 }
 
+/**
+ * The reporting window as a reader would say it, built from the same dates the engine filters on (not from the label):
+ * "between 1 Oct and 11 Dec 2026", "between 15 Dec 2026 and 10 Jan 2027" or "on 12 Dec 2026". Dates are inclusive. A period
+ * whose dates cannot be read falls back to "during <label>".
+ */
+export function periodRangePhrase(period: Period): string {
+  try {
+    const first = parseIso(period.from);
+    const last = parseIso(addDays(period.toExclusive, -1));
+    if (period.from === addDays(period.toExclusive, -1)) return `on ${human(period.from, true)}`;
+    const lastText = human(addDays(period.toExclusive, -1), true);
+    return `between ${human(period.from, first.y !== last.y)} and ${lastText}`;
+  } catch (e) {
+    if (e instanceof RangeError) return `during ${period.label}`;
+    throw e;
+  }
+}
+
 function assertInt(name: string, value: number, min: number, max: number): void {
   if (!Number.isInteger(value) || value < min || value > max) {
     throw new RangeError(`${name} must be an integer between ${min} and ${max}, got ${value}`);

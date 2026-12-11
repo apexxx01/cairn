@@ -47,6 +47,7 @@ import {
   setupProblem,
   toApiError,
 } from './copy';
+import { OPEN_IN_JIRA, evidenceLink } from '../core/jiraLink';
 import type { ApiError, ApiResult, PanelState, PeriodChoice, PeriodForm, ProfileOption, SpaceOption } from './copy';
 import { SampleLoader } from './sample-loader';
 import { MeasuresSection } from './measures';
@@ -573,6 +574,11 @@ const App = () => {
                     <Text size="small" color="color.text.subtlest">
                       {neededFor(g.funderIds.map(nameOf))}
                     </Text>
+                    {g.searchUrl ? (
+                      <Link href={g.searchUrl} openNewTab>
+                        {OPEN_IN_JIRA}
+                      </Link>
+                    ) : null}
                   </Stack>
                   {task ? (
                     <Inline space="space.100" alignBlock="center">
@@ -674,9 +680,9 @@ const ProofResult = ({ proof }: { proof: ProofView }) => {
           </Text>
           <Inline space="space.100" alignBlock="center" shouldWrap>
             <Lozenge appearance={r.agree ? 'success' : 'removed'}>{r.agree ? 'Match' : 'Differs'}</Lozenge>
-            {r.url ? (
-              <Link href={r.url} openNewTab>
-                Open the search
+            {evidenceLink({ jql: r.jql, url: r.url }) ? (
+              <Link href={r.url as string} openNewTab>
+                {OPEN_IN_JIRA}
               </Link>
             ) : null}
           </Inline>

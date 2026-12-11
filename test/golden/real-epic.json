@@ -1,0 +1,3174 @@
+{
+ "grant": {
+  "epicKey": "READ-1",
+  "programmeName": "Reading Buddies",
+  "funderIds": [
+   "community_foundation",
+   "city_council",
+   "generic"
+  ],
+  "period": {
+   "kind": "grantToDate",
+   "start": "2026-12-08"
+  },
+  "metrics": {
+   "children_enrolled": {
+    "id": "children_enrolled",
+    "label": "Children enrolled",
+    "unit": "children",
+    "description": "Sum of the Participants field on items labeled \"enrolment\", by date created.",
+    "source": {
+     "kind": "field",
+     "field": "Participants",
+     "agg": "sum",
+     "filter": {
+      "labelsAny": [
+       "enrolment"
+      ]
+     },
+     "windowOn": "created"
+    }
+   },
+   "schools_partnered": {
+    "id": "schools_partnered",
+    "label": "Partner schools",
+    "unit": "schools",
+    "description": "Partner schools signed up in the period: done items labeled \"partner-school\", by date resolved.",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAny": [
+       "partner-school"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "family_workshops": {
+    "id": "family_workshops",
+    "label": "Family workshops held",
+    "unit": "workshops",
+    "description": "Family workshops held in the period: done items labeled \"workshop\", by date resolved.",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAny": [
+       "workshop"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "sessions_delivered": {
+    "id": "sessions_delivered",
+    "label": "Sessions delivered",
+    "unit": "sessions",
+    "description": "Reading sessions completed in the period: done items labeled \"session\", by date resolved.",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAny": [
+       "session"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "volunteer_tutors": {
+    "id": "volunteer_tutors",
+    "label": "Volunteer tutors",
+    "unit": "volunteers",
+    "description": "Different people who delivered at least one session in the period (distinct assignees of done \"session\" items).",
+    "source": {
+     "kind": "distinctAssignees",
+     "filter": {
+      "labelsAny": [
+       "session"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "volunteers_onboarded": {
+    "id": "volunteers_onboarded",
+    "label": "Volunteers onboarded",
+    "unit": "volunteers",
+    "description": "Volunteer onboarding items completed in the period: done items labeled \"volunteer-onboarding\".",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAny": [
+       "volunteer-onboarding"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "books_distributed": {
+    "id": "books_distributed",
+    "label": "Book drops completed",
+    "unit": "book drops",
+    "description": "Book drops completed in the period: done items labeled \"book-drop\", by date resolved.",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAny": [
+       "book-drop"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "reading_level_gains": {
+    "id": "reading_level_gains",
+    "label": "Reading-level gains",
+    "unit": "children",
+    "description": "Children whose reading level went up at re-assessment: done items labeled both \"assessment\" and \"improved\", by date resolved.",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "labelsAll": [
+       "assessment",
+       "improved"
+      ],
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "work_completed": {
+    "id": "work_completed",
+    "label": "Work items completed",
+    "unit": "items",
+    "description": "Items in this epic that were finished during the period (status category Done, by date resolved).",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "statusCategories": [
+       "done"
+      ]
+     },
+     "windowOn": "resolved"
+    }
+   },
+   "work_added": {
+    "id": "work_added",
+    "label": "Work items added",
+    "unit": "items",
+    "description": "New items added to this epic during the period (by date created).",
+    "source": {
+     "kind": "count",
+     "filter": {},
+     "windowOn": "created"
+    }
+   },
+   "work_open": {
+    "id": "work_open",
+    "label": "Work items still open",
+    "unit": "items",
+    "description": "Items in this epic not yet done, as of today (To Do and In Progress).",
+    "source": {
+     "kind": "count",
+     "filter": {
+      "statusCategories": [
+       "new",
+       "indeterminate"
+      ]
+     },
+     "windowOn": "none"
+    }
+   },
+   "contributors": {
+    "id": "contributors",
+    "label": "People involved",
+    "unit": "people",
+    "description": "Different people assigned to work in this epic.",
+    "source": {
+     "kind": "distinctAssignees",
+     "filter": {},
+     "windowOn": "none"
+    }
+   }
+  },
+  "manual": {},
+  "owners": {},
+  "gapTasks": {},
+  "updatedAt": "2026-12-09T06:30:00.000Z"
+ },
+ "adf": {
+  "type": "doc",
+  "version": 1,
+  "content": [
+   {
+    "type": "panel",
+    "attrs": {
+     "panelType": "info"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Built by Cairn from "
+       },
+       {
+        "type": "text",
+        "text": "READ-1",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/browse/READ-1"
+          }
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": " · 8 Dec 2026 – 9 Dec 2026 · 75% ready · generated 2026-12-09"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 2
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Reach"
+     }
+    ]
+   },
+   {
+    "type": "table",
+    "attrs": {
+     "isNumberColumnEnabled": false,
+     "layout": "default"
+    },
+    "content": [
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Measure",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Value",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Evidence",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Children enrolled this quarter"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "214 children",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20labels%20in%20(%22enrolment%22)%20AND%20created%20%3E%3D%20%222026-12-08%22%20AND%20created%20%3C%20%222026-12-10%22&cairnMetric=children_enrolled"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Added up the Participants number on 10 of the 11 issues labeled enrolment that were created between 8 Dec and 9 Dec 2026. 1 had no number, so it was left out."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20labels%20in%20(%22enrolment%22)%20AND%20created%20%3E%3D%20%222026-12-08%22%20AND%20created%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Partner schools"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "4 schools",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22partner-school%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=schools_partnered"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "4 issues labeled partner-school were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22partner-school%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Family workshops held"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "2 workshops",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22workshop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=family_workshops"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "2 issues labeled workshop were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22workshop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 2
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Delivery"
+     }
+    ]
+   },
+   {
+    "type": "table",
+    "attrs": {
+     "isNumberColumnEnabled": false,
+     "layout": "default"
+    },
+    "content": [
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Measure",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Value",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Evidence",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Reading sessions delivered"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "15 sessions",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=sessions_delivered"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "15 issues labeled session were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Active volunteer tutors"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "1 volunteer",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=volunteer_tutors"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "1 person is assigned to the 15 issues labeled session that were marked Done between 8 Dec and 9 Dec 2026. 1 of them had no assignee, so it was left out."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "New volunteers trained"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "3 volunteers",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22volunteer-onboarding%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=volunteers_onboarded"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "3 issues labeled volunteer-onboarding were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22volunteer-onboarding%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Book drops completed"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "2 book drops",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22book-drop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=books_distributed"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "2 issues labeled book-drop were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22book-drop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 2
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Outcomes"
+     }
+    ]
+   },
+   {
+    "type": "table",
+    "attrs": {
+     "isNumberColumnEnabled": false,
+     "layout": "default"
+    },
+    "content": [
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Measure",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Value",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableHeader",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Evidence",
+            "marks": [
+             {
+              "type": "strong"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "tableRow",
+      "content": [
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Children who improved their reading level",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20%3D%20%22assessment%22%20AND%20labels%20%3D%20%22improved%22%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22&cairnMetric=reading_level_gains"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "status",
+            "attrs": {
+             "text": "Missing",
+             "color": "red",
+             "localId": "cairn-status-1"
+            }
+           },
+           {
+            "type": "text",
+            "text": " No data in Jira yet"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "tableCell",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "No issues labeled both assessment and improved were marked Done between 8 Dec and 9 Dec 2026."
+           },
+           {
+            "type": "text",
+            "text": " "
+           },
+           {
+            "type": "text",
+            "text": "View in Jira",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20%3D%20%22assessment%22%20AND%20labels%20%3D%20%22improved%22%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 3
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Story of change"
+     }
+    ]
+   },
+   {
+    "type": "panel",
+    "attrs": {
+     "panelType": "note"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Write your answer here. The funder asks: Share one example that shows the difference the program made this quarter. Please do not include identifying details."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "content": []
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 2
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Learning"
+     }
+    ]
+   },
+   {
+    "type": "heading",
+    "attrs": {
+     "level": 3
+    },
+    "content": [
+     {
+      "type": "text",
+      "text": "Challenges"
+     }
+    ]
+   },
+   {
+    "type": "panel",
+    "attrs": {
+     "panelType": "note"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Write your answer here. The funder asks: What did not go as planned this quarter, and what did you do about it?"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "paragraph",
+    "content": []
+   },
+   {
+    "type": "expand",
+    "attrs": {
+     "title": "Copy-ready answers"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "One plain line per figure Jira backs, ready to paste into a funder portal. Written answers are not drafted here."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Children enrolled this quarter: 214 children (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Partner schools: 4 schools (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Family workshops held: 2 workshops (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Reading sessions delivered: 15 sessions (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Active volunteer tutors: 1 volunteer (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "New volunteers trained: 3 volunteers (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Book drops completed: 2 book drops (8 Dec 2026 to 9 Dec 2026)."
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "expand",
+    "attrs": {
+     "title": "Evidence appendix"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Snapshot taken when this page was built on 9 Dec 2026. The work items listed are the ones that backed each figure then; Report CI checks the live numbers in Jira, not this list. Titles are copied from Jira as written: read them before you share this page outside your team.",
+        "marks": [
+         {
+          "type": "em"
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Children enrolled this quarter",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 214 children"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: Added up the Participants number on 10 of the 11 issues labeled enrolment that were created between 8 Dec and 9 Dec 2026. 1 had no number, so it was left out."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20labels%20in%20(%22enrolment%22)%20AND%20created%20%3E%3D%20%222026-12-08%22%20AND%20created%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-7",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-7"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Greenfield Junior School, Year 3"
+           },
+           {
+            "type": "text",
+            "text": " (value 24)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-8",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-8"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Greenfield Junior School, Year 4"
+           },
+           {
+            "type": "text",
+            "text": " (value 18)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-9",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-9"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: St Anne's Primary, Year 2"
+           },
+           {
+            "type": "text",
+            "text": " (value 22)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-10",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-10"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: St Anne's Primary, Year 3"
+           },
+           {
+            "type": "text",
+            "text": " (value 16)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-11",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-11"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Riverside Primary, Year 3"
+           },
+           {
+            "type": "text",
+            "text": " (value 28)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-12",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-12"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Riverside Primary, Year 4"
+           },
+           {
+            "type": "text",
+            "text": " (value 20)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-13",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-13"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Oakhill Academy, Year 7 catch-up"
+           },
+           {
+            "type": "text",
+            "text": " (value 15)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-14",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-14"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Hartley Road Primary, Year 2"
+           },
+           {
+            "type": "text",
+            "text": " (value 26)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-15",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-15"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Hartley Road Primary, Year 3"
+           },
+           {
+            "type": "text",
+            "text": " (value 19)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-16",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-16"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Enrolment: Millbrook Community School, Year 3"
+           },
+           {
+            "type": "text",
+            "text": " (value 26)"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "and 1 more, see the Jira search."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Partner schools",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 4 schools"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 4 issues labeled partner-school were marked Done between 8 Dec and 9 Dec 2026."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22partner-school%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-2",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-2"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Partner school agreement: Greenfield Junior School"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-3",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-3"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Partner school agreement: St Anne's Primary"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-4",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-4"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Partner school agreement: Riverside Primary"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-5",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-5"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Partner school agreement: Oakhill Academy"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Family workshops held",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 2 workshops"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 2 issues labeled workshop were marked Done between 8 Dec and 9 Dec 2026."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22workshop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-46",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-46"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Family workshop: reading together at home (Greenfield Junior School)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-47",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-47"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Family workshop: reading together at home (St Anne's Primary)"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Reading sessions delivered",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 15 sessions"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 15 issues labeled session were marked Done between 8 Dec and 9 Dec 2026."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-18",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-18"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 3 (Tue wk 1)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-19",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-19"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 3 (Tue wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-20",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-20"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 4 (Wed wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-21",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-21"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 4 (Wed wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-22",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-22"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 2 (Thu wk 1)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-23",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-23"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 2 (Thu wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-24",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-24"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 3 (Thu wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-25",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-25"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 3 (Mon wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-26",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-26"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 3 (Mon wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-27",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-27"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 4 (Tue wk 3)"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "and 5 more, see the Jira search."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Active volunteer tutors",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 1 volunteer"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 1 person is assigned to the 15 issues labeled session that were marked Done between 8 Dec and 9 Dec 2026. 1 of them had no assignee, so it was left out."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22session%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-18",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-18"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 3 (Tue wk 1)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-19",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-19"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 3 (Tue wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-20",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-20"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 4 (Wed wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-21",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-21"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Greenfield Junior School, Year 4 (Wed wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-22",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-22"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 2 (Thu wk 1)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-23",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-23"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 2 (Thu wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-24",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-24"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: St Anne's Primary, Year 3 (Thu wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-25",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-25"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 3 (Mon wk 2)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-26",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-26"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 3 (Mon wk 3)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-27",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-27"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Reading Buddies session: Riverside Primary, Year 4 (Tue wk 3)"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "and 5 more, see the Jira search."
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "New volunteers trained",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 3 volunteers"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 3 issues labeled volunteer-onboarding were marked Done between 8 Dec and 9 Dec 2026."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22volunteer-onboarding%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-49",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-49"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Volunteer onboarding: safeguarding briefing (Priya, Daniel)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-50",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-50"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Volunteer onboarding: safeguarding briefing (Marguerite, Kofi)"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-51",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-51"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Volunteer onboarding: shadow session and buddy pairing (Sam)"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Book drops completed",
+        "marks": [
+         {
+          "type": "strong"
+         }
+        ]
+       },
+       {
+        "type": "text",
+        "text": ": 2 book drops"
+       }
+      ]
+     },
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "Rule: 2 issues labeled book-drop were marked Done between 8 Dec and 9 Dec 2026."
+       },
+       {
+        "type": "text",
+        "text": " "
+       },
+       {
+        "type": "text",
+        "text": "Open this search in Jira",
+        "marks": [
+         {
+          "type": "link",
+          "attrs": {
+           "href": "https://reading-buddies.atlassian.net/issues/?jql=parent%20%3D%20READ-1%20AND%20statusCategory%20in%20(%22Done%22)%20AND%20labels%20in%20(%22book-drop%22)%20AND%20resolved%20%3E%3D%20%222026-12-08%22%20AND%20resolved%20%3C%20%222026-12-10%22"
+          }
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-43",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-43"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Book drop: 40 take-home readers to Greenfield Junior School"
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-44",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-44"
+              }
+             }
+            ]
+           },
+           {
+            "type": "text",
+            "text": ": Book drop: 35 take-home readers to St Anne's Primary"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "type": "rule"
+   },
+   {
+    "type": "expand",
+    "attrs": {
+     "title": "Work not counted in any measure (19)"
+    },
+    "content": [
+     {
+      "type": "paragraph",
+      "content": [
+       {
+        "type": "text",
+        "text": "These work items sit under the program but none of the numbers above counted them. That is not an error: each number counts only the items that match its rule (see its Evidence line). Subtasks, other labels and work still in progress usually land here."
+       }
+      ]
+     },
+     {
+      "type": "bulletList",
+      "content": [
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-6",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-6"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-32",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-32"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-33",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-33"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-34",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-34"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-35",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-35"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-36",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-36"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-37",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-37"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-38",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-38"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-39",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-39"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-40",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-40"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-41",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-41"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-42",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-42"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-45",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-45"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-48",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-48"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-52",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-52"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-53",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-53"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-54",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-54"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-56",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-56"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "type": "listItem",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "READ-57",
+            "marks": [
+             {
+              "type": "link",
+              "attrs": {
+               "href": "https://reading-buddies.atlassian.net/browse/READ-57"
+              }
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

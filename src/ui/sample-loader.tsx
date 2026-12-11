@@ -25,6 +25,10 @@ import {
 } from './copy';
 import type { ApiError, ApiResult, JobInfo, SpaceOption } from './copy';
 import { accentCard } from './styles';
+import { SAMPLE_PROGRAMME } from '../core/sample';
+
+/** Work items in the sample epic (the epic itself is one more). Read from the sample so the copy cannot drift. */
+const SAMPLE_ITEMS = SAMPLE_PROGRAMME.tasks.length;
 
 async function call<T = Record<string, never>>(fn: string, payload: Record<string, unknown>): Promise<ApiResult<T>> {
   try {
@@ -293,8 +297,8 @@ export function SampleLoader(props: SampleLoaderProps) {
       {props.showBlurb !== false ? (
         <Text color="color.text.subtle">
           {needsChoice
-            ? 'Cairn makes its own sample project when a Jira admin loads this. You can use a project you work in instead: it adds one clearly labeled sample epic with about 56 work items.'
-            : 'Cairn creates a project called "Reading Buddies (Cairn sample)" with a made-up reading program in it: about 57 work items, three funders set up, and one gap left for you to fill. It takes about a minute, and running it twice never makes duplicates.'}
+            ? `Cairn makes its own sample project when a Jira admin loads this. You can use a project you work in instead: it adds one clearly labeled sample epic with about ${SAMPLE_ITEMS} work items.`
+            : `Cairn creates a project called "Reading Buddies (Cairn sample)" with a made-up reading program in it: about ${SAMPLE_ITEMS + 1} work items, three funders set up, and one gap left for you to fill. It takes about a minute, and running it twice never makes duplicates.`}
         </Text>
       ) : null}
       {needsChoice ? (

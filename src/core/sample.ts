@@ -14,7 +14,7 @@
  * time (no done "assessment"+"improved" task); SAMPLE_GAP_FILL is what the demo adds later
  * so the red "Missing: reading-level gains" line turns green.
  */
-import type { PeriodSpec, StatusCategory } from './contracts';
+import type { MetricDef, PeriodSpec, StatusCategory } from './contracts';
 
 export const SAMPLE_PROGRAMME_NAME = 'Reading Buddies';
 /** Label the loader puts on the epic so sample data is always recognisable (and removable). */
@@ -23,7 +23,8 @@ export const SAMPLE_EPIC_LABEL = 'cairn-sample';
 // ---------------------------------------------------------------------------
 // People. We cannot create Atlassian accounts, so every role maps to the INSTALLING USER
 // when the sample is loaded. Display names are only used in descriptions/comments.
-// Consequence: distinct-assignee metrics (volunteer_tutors) will read 1 on a loaded site.
+// Consequence: a distinct-assignee count would read 1 on a loaded site, so the sample does not use one for its volunteer
+// figure. Each volunteer has a roster item instead (see SAMPLE_VOLUNTEER_TUTORS below).
 // ---------------------------------------------------------------------------
 
 export type AssigneeRole = 'tendai' | 'amara' | 'volunteer';
@@ -39,6 +40,9 @@ export const SAMPLE_PEOPLE = {
     { displayName: 'Sam' },
   ],
 } as const;
+
+/** Label on the sample's volunteer roster items. Only the sample uses it; it is not part of the label conventions. */
+export const SAMPLE_VOLUNTEER_LABEL = 'volunteer-active';
 
 export interface SampleTask {
   summary: string;
@@ -196,7 +200,32 @@ export const SAMPLE_PROGRAMME: SampleProgramme = {
     T('Reading Buddies session: Oakhill Academy, Year 7 catch-up (Fri wk 4)', 'Delivered by a drop-in volunteer; nobody was assigned in Jira.', ['session'], 'done', null, null, 'unassigned'),
     T('Enrolment: Hartley Road Primary, Year 4 late joiners', 'US spelling on the label, so the enrolment convention misses it. 12 children.', ['enrollment'], 'done', 'amara', 12, 'spellingVariant'),
     T('Order lanyards and name badges for volunteers', 'Admin task with a stray label.', ['misc'], 'done', 'tendai', null, 'unconventionalLabel'),
+
+    // ---- Volunteer roster: one item per tutor. Appended last so the position of every item above never moves. ----
+    ...SAMPLE_PEOPLE.volunteers.map((v) =>
+      T(
+        `Volunteer tutor active this term: ${v.displayName}`,
+        `Roster entry: ${v.displayName} is an active Reading Buddies volunteer tutor this term. One item per tutor, so the sample can show a believable tutor count even though every item is assigned to the one real user.`,
+        [SAMPLE_VOLUNTEER_LABEL],
+        'done',
+        'amara',
+      ),
+    ),
   ],
+};
+
+/**
+ * The sample's own definition of "Volunteer tutors": it counts the roster items above. Cairn applies it only when it
+ * sets up a sample epic (see setupSampleGrant); the built-in measure, which counts different people assigned to done
+ * sessions, is untouched and still what every real epic uses.
+ */
+export const SAMPLE_VOLUNTEER_TUTORS: MetricDef = {
+  id: 'volunteer_tutors',
+  label: 'Volunteer tutors',
+  unit: 'volunteers',
+  description:
+    'Sample program only: counts the roster items labeled "volunteer-active", one per tutor. (On a real epic this measure counts different people assigned to done sessions.)',
+  source: { kind: 'count', filter: { labelsAny: [SAMPLE_VOLUNTEER_LABEL], statusCategories: ['done'] }, windowOn: 'resolved' },
 };
 
 /**
