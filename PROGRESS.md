@@ -85,3 +85,10 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Live on dev: dialog opens, figures dropdown, wording, required checkbox (the untested risk) all work. Found and fixed one real bug: controlled text fields dropped fast-typed characters ("Hope" typed as "Hoe"); switched to uncontrolled fields, re-verified the whole name lands. Built "Hope Trust annual return" for RBC6-1: report has the funder's wording, its question, the appendix; Report CI on Confluence says "All 2 numbers match Jira" (Confluence side reads the per-epic copy, as designed).
 - Side effect while testing: my keystrokes once changed the dev epic's Priority; restored to Critical.
 - Not yet on production. Test funder "Hope Trust annual return" remains on the dev epic (harmless; remove via the Remove link if wanted).
+
+## 12 Dec: production redeployed (app version 2.2.0, tag prod-3, main 7667807)
+- Production now has the evidence appendix and Add a funder. Share link serves this build.
+- TODO (still open): re-run Report CI pass/fail on cairn-judge-test on the production build; reshoot docs/screenshots without DEV badges.
+- AGENDA: Rovo trial on cairn-judge-test (Apex said yes to adding it to the agenda; start it only when we do the fresh-site Rovo test; $0 for 30 days, $29/user/month after ~10 Jan unless cancelled; log the cancel date here when started).
+- AGENDA: tester outreach emails (waiting on recipient list + sending account from Apex).
+- AGENDA (Opus session, /model opus + /effort xhigh): Devpost text, 150-word story, tagline, listing summary, video script, then claims-auditor.
