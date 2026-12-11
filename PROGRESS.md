@@ -71,3 +71,10 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - JUDGES.md follow-up: judges need a site with Jira AND Confluence (the install link installs on both), and Rovo is optional.
 
 - Decision 11 Dec: did NOT start the Teamwork Collection Premium trial on cairn-judge-test ($0 today, then $29 per user/month after 30 days; its only use would be checking Cairn's Rovo agent on a fresh Rovo site). Rovo drafting is already verified on the dev site. JUDGES.md will say Rovo is optional and needs Rovo on the site. Revisit only if the video needs a second-site Rovo shot (then set a cancel reminder).
+
+## 11 Dec (night): evidence appendix built, deployed to DEVELOPMENT and live-checked
+- Every built report now ends with two collapsed blocks: "Copy-ready answers" (one paste-ready line per figure Jira backs, label first) and "Evidence appendix" (rule, Jira search link, up to 10 linked work items with summaries and per-issue values, snapshot note). Report CI skips both blocks by structure; hand edits inside them are ignored by design (documented in adf.ts).
+- 668 tests (was 637), tsc clean, forge lint clean. Dev deployed (version 2.34.0). Live on the dev site: rebuilt the Community Foundation report, both blocks render, Report CI reads "All 8 numbers match Jira" and "1 figure in the written answers matches Jira".
+- Privacy: the appendix copies Jira titles onto the page. Added a "read before you share" line to the appendix and a paragraph to docs/legal/PRIVACY.md.
+- NOT yet on production. The share link serves the production build, so judges do not see the appendix until production is redeployed (needs Apex's yes) and then re-run the Report CI pass/fail checks on cairn-judge-test.
+- Opus judge (fresh, read-only): 59/100 without video, about 69 with; lineup ~#5 of 6 now, ~#3-4 with a video. Report: council/G2-wip/opus-brutal-judge.md.
