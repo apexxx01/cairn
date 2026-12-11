@@ -59,3 +59,13 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Sample load on the clean site (project, Participants field, 57 items) completed in about 1.5 minutes. This was the biggest unverified risk and it passed.
 - Build report to the user's personal space worked: Children enrolled 214, Partner schools 4, Family workshops 2, Reading sessions 15, Active volunteer tutors 1 (sample-data nit), reading-level line MISSING, 75% ready, sample-data banner, Report CI byline present, "Work not counted (19)".
 - Still to check on this site: Report CI pass then fail after a hand edit, gap task from the red line, Rovo (agent availability on this site), Jira epic card.
+
+## 11 Dec (late): full hero path verified on the clean site (cairn-judge-test)
+- Report CI pass: byline popup read "All 8 numbers match Jira" (214 children, 4 schools, 2 workshops, 15 sessions, 1 volunteer tutor, 3 trained, 2 book drops, reading-level Missing).
+- Report CI fail: hand-edited 214 to 250 in the Confluence editor, published; Report CI then read "1 number on this page isn't backed by Jira", Page says 250 children, Jira says 214, 7 other numbers match.
+  The sample report on this site is left in that edited (red) state; rebuild from the Jira card to restore it.
+- Jira epic card: RBC-1 right panel, Apps > Cairn "Funder reports" renders; What's missing (1) shows the reading-level gap with "Ask someone to log it".
+- Gap task: one click created RBC-58 ("Task open") under the epic and the card shows the link.
+- Rovo on this site: NOT confirmed. Admin > AI and Rovo says Rovo features are available for all apps (nothing blocked), but Agents shows "No agents", the site picker has no options, and no Rovo chat button appears in Jira or Confluence. The Confluence editor does show "Ask Rovo" (site has a Confluence Premium trial banner). Cairn's agent and its 3 actions are therefore UNVERIFIED on a fresh site.
+- "Get Rovo" leads to a Teamwork Collection Premium trial switch screen (paid edition). Not clicked; needs Apex's yes.
+- JUDGES.md follow-up: judges need a site with Jira AND Confluence (the install link installs on both), and Rovo is optional.
