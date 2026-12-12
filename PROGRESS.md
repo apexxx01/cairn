@@ -159,3 +159,13 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - README story no longer says Cairn serves seven funders: three ship, the rest via Add a funder.
 - Impact evidence search (public sources): nothing solid enough to cite. Kiva's Atlassian story (about 2018) shows Jira as a single source of truth for a nonprofit's work, but it is product/website work. The Mary's Meals and Cancer Research UK pages did not yield readable body text, so nothing about programme tracking could be confirmed. Nothing added to IMPACT.md or the README. A real grant-writer quote is still the fix.
 - Atlassian nonprofit pricing, from search results only (not fetched): a 75% Community License discount on Standard and Premium cloud. Not used in any claim.
+
+## 12 Dec (evening): Marketplace listing app and partner profile
+
+- Partner profile created through the Marketplace flow: vendor 401793511 "Shridhar Raikar" (dashboard https://marketplace.atlassian.com/manage/vendors/401793511/details). Public page shows only locality, city, postal code and the support email (street removed). Its Developer Space "Shridhar Raikar" (id 4454c780-00ca-4942-9e8b-8e87493c39c3) was linked automatically.
+- Listing app is SEPARATE from the judge app. Copy lives outside the repo at codegeist/cairn-listing/. Registered as `cairn-marketplace`, app id 18af965f-1ec5-4677-9498-b6090039ed71, in the Shridhar Raikar space. Deployed to production (v2.0.0). Sharing set to anyone, Jira + Confluence ticked, support email, privacy and terms on apexxx01.github.io/cairn-site, personal data = Yes.
+- THE JUDGE APP IS STILL 9d640e09 in cairn/manifest.yml and is never listed or touched. Never click Generate new link on it. Never install the listing app on cairn-judge-test (two Cairn cards).
+- Marketplace app record created (private draft): app 768172042, version 2000000, name "Cairn: Funder Reports", key io.github.apexxx01.cairn, payment model Free. Wizard URL https://marketplace.atlassian.com/manage/apps/768172042/versions/2000000/transition (steps: Get started done; About app, Page design, Version still to fill).
+- Stopped at About app: needs logo (144x144 PNG/JPG), tagline (max 130 chars, no end punctuation), summary (max 250), categories (max 2), keywords (max 4). Tagline and summary come from the Opus copy session, then claims-auditor. Not submitted. Partner Agreement not accepted.
+- Also seen: the Marketplace vendor dropdown lists a second vendor "Shridhar H Raikar" (the first developer space). Not checked whether its public page shows personal details.
+- Billing: developer console shows an optional "Add payment details" banner (Forge billing; free monthly allowance). No payment method added, none to be added.
