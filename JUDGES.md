@@ -28,7 +28,7 @@ Cairn builds each funder's report from the Jira work behind it and links every n
 | Design | One Grant card in the epic sidebar, a designed state for every failure (see `receipts.json` and the screenshots in `docs/screenshots/`), plain-language copy, and a report page a funder can read. |
 | Potential impact | A grant writer at a small charity retypes the same numbers into several funders' formats. Cairn removes the retyping, shows what is missing before the funder does, and makes every figure checkable. |
 | Innovation | Report CI (a check on the Confluence page itself, which no native Jira or Confluence feature we found does). Run proof is a cross-check of Cairn's counting against Jira's own search; it proves the number matches the rule Cairn shows, not that the rule is the right one. The model never produces a number: the engine does, and the numbers are checked. |
-| Presentation | The README first screen leads with the typed-250-versus-Jira's-214 check, then the demo video, a short comparison with native Jira and Rovo features, and the install steps. The video follows one user (Tendai) from a red missing figure to a checked report. |
+| Presentation | The README first screen leads with the typed-250-versus-Jira's-214 check, then the demo video, a short comparison with native Jira and Rovo features, and the install steps. The demo video linked from the README follows one user (Tendai) from a red missing figure to a checked report. |
 
 ## Permissions explained
 

@@ -1,5 +1,5 @@
 {
-  "note": "Every number used in the README, video, Devpost text or Marketplace listing must come from this file. Each entry says what was run, where, on which commit, and where the evidence is. Nothing here is rounded or estimated. Evidence images live in ../council/G1/ (outside this repo).",
+  "note": "Every number used in the README, video, Devpost text or Marketplace listing must come from this file. Each entry says what was run, where, on which commit, and where the evidence is. Nothing here is rounded or estimated. Older evidence images are kept outside this repository; current production screenshots are in docs/screenshots/.",
   "environment": {
     "site": "one-atlas-onjz.atlassian.net (Forge development environment, demo site)",
     "app": "ari:cloud:ecosystem::app/9d640e09-ca3d-417e-87ff-63eae40dc006",
@@ -215,11 +215,11 @@
     "Team-managed project",
     "Company-managed project created by someone else",
     "User without edit rights on the Confluence space",
-    "Non-admin user loading the sample (needs a second account)",
-    "Rovo unavailable",
+    "Non-admin user loading the sample (a non-admin user building a report was checked on production on 12 Dec 2026; loading the sample as non-admin was not)",
+    "Rovo actions on a production site (on the production test site Rovo was not reachable, so they are verified on the development site only)",
     "Real-user timing in a browser (only server-side resolver time is recorded)"
   ],
-  "evidenceProvenance": "Images 01-10 in G1/ were captured on earlier commits against sample projects that have since been deleted; they are history. The G1 set is ../council/G1-head/, every file name starts with the commit that was deployed when it was taken.",
+  "evidenceProvenance": "Images 01-10 in G1/ were captured on earlier commits against sample projects that have since been deleted; they are history. The later G1 set is kept outside this repository; every file name starts with the commit that was deployed when it was taken.",
   "g1HeadReplay": {
     "site": "RBC6 sample programme on one-atlas-onjz (development env)",
     "steps": [
