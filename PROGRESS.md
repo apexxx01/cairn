@@ -144,3 +144,11 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Admin side: Rovo plan Standard Beta, 0 Rovo users ever, "Activated sites" tab is empty, Rovo access blocklist empty (nothing blocked). I found no enrol or activate control in AI and Rovo, Rovo access, Rovo overview or the user counts page.
 - So Rovo actions are UNTESTED on a fresh production site. Do not claim them as verified for a non-admin. Same untested state for the admin account on this site. Only dev-site runs are documented (docs/screenshots rovo-*.jpg).
 - Not tried on purpose: the "Try Rovo / Get Rovo" buttons on the marketing page, because they may start a paid trial.
+
+## 12 Dec (night): follow-up checks, advisor-ordered pass
+
+- Rovo admin pages, read-only: Rovo settings has "Enable beta features" ON; the Rovo access blocklist is empty; Agents shows "No agents" (Cairn's agent does not appear on this site); Rovo user count 0; Activated sites empty. No activate/enrol control found. Hypothesis, unconfirmed: Jira and Confluence here are Premium trials and the Free Rovo plan only covers paid seats. Nothing clicked that could start a paid trial.
+- **10 Jan 2027 trial end re-rated:** "cairn-judge-test" appears in no judge-facing doc (only PROGRESS.md and this log), and the Forge app is hosted by Atlassian, not on this site. So the Confluence trial ending only affects our own test site, not judging. Still free to fix (Billing, Change plan, Free) if we want to keep testing after 10 Jan.
+- Docs corrected: README limits and JUDGES.md now say Rovo is verified on dev only and not reachable on the production test site; receipts.json volunteer row annotated as superseded (fresh sample reads 5); HOW_IT_WORKS has a "Checked on production" section.
+- New production shots: Run proof (all 12 match), Measures list with Open in Jira, plus the earlier eight. Report CI drift shot is still the dev one (a reshoot would alter the sample).
+- Two fresh Opus judges (with and without the video) launched on packets council/G2-wip/JUDGE_RERUN_VIDEO.md and JUDGE_RERUN_NOVIDEO.md.
