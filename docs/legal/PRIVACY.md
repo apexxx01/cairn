@@ -65,7 +65,7 @@ Your Jira and Confluence content is controlled by you and your site administrato
 
 ## Security
 
-Cairn uses Atlassian's Forge permission model. It acts with the permissions shown on its install screen, as the signed-in user wherever possible. Report a security problem to the support email.
+Cairn uses Atlassian's Forge permission model. It acts with the permissions shown on its install screen, as the signed-in user wherever possible. Two of those permissions, `manage:jira-project` and `manage:jira-configuration`, exist only for the optional sample loader (creating the sample project and the Participants field); building reports, Report CI and gap tasks do not use them. Report a security problem to the support email.
 
 ## Changes
 
