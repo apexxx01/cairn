@@ -117,3 +117,12 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - NOT done yet (blocked): production deploy (needs Apex's yes), then reload the sample on cairn-judge-test, reshoot the six production screenshots, the non-admin Rovo test, re-run of the Opus judge, JUDGE_GAPS.md update.
 - Rovo non-admin test blockers: cairn-judge-test has no Ask Rovo in the top bar (Teamwork Collection trial not started) and there is no second, non-admin user on that site.
 - VIDEO_OPENING_SHOTLIST.md (outside the repo, /Users/shridhar/Projects/codegeist/) has the 15-second opening.
+
+## 12 Dec: production screenshots, fresh judge-site sample
+
+- Judge site (cairn-judge-test, production 2.3.0): old sample project moved to trash (restorable 60 days), fresh sample loaded as RBC2 (key clash with the trashed project handled). First-run path worked end to end: Load the sample, Build the first report, Open report.
+- Verified on the fresh sample: Active volunteer tutors reads 5, evidence lines are plain English with a View in Jira link on every row, "Sample data" banner shows, Missing line on reading-level gains, "Sample only: fill this gap" turned the card to "Nothing missing" (Community Foundation 4 of 4), appendix and Work not counted (19) expand and read cleanly.
+- Open in Jira on production: the Children enrolled link opens Jira's issue navigator with the exact JQL (parent = RBC2-1 AND labels in ("enrolment") AND created >= 2026-10-01 AND created < 2026-12-13) and 11 of 11 issues; Cairn sums 10 (one has no number, said in the evidence line).
+- Add a funder dialog opens and accepts input on production (cancelled, nothing saved on the judge site).
+- New shots in docs/screenshots (all production, no DEV badge) and a README gallery. The older DEV-badge shots are still used by HOW_IT_WORKS.md for the Rovo, Run proof, drift and measures-editor evidence and still need a production reshoot.
+- Not done: Rovo build-report / draft-story as a non-admin on a fresh production site. Billing console shows Rovo on cairn-judge-test is on the Free plan (only for paid-seat users). Atlassian also offers "Rovo Standard Beta" ($0, no charge after the beta unless opted in) for standalone users; no plan change made yet, waiting on a yes.
