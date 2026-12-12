@@ -169,3 +169,11 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Stopped at About app: needs logo (144x144 PNG/JPG), tagline (max 130 chars, no end punctuation), summary (max 250), categories (max 2), keywords (max 4). Tagline and summary come from the Opus copy session, then claims-auditor. Not submitted. Partner Agreement not accepted.
 - Also seen: the Marketplace vendor dropdown lists a second vendor "Shridhar H Raikar" (the first developer space). Not checked whether its public page shows personal details.
 - Billing: developer console shows an optional "Add payment details" banner (Forge billing; free monthly allowance). No payment method added, none to be added.
+
+## Marketplace listing submitted (12 Dec 2026)
+- Listing app: cairn-marketplace (18af965f), Marketplace app id 768172042, "Cairn: Funder Reports", version 2.0.0, Free, license Commercial - no charge. Status: pending approval by Atlassian.
+- Listing copy was audited against the repo before submit: claims limited to Jira-counted figures, Report CI on Cairn-built pages, sample loader needs a Jira admin and adds a site-wide Participants field.
+- Hero image uploaded; no highlights yet (two production shots show the "(2)" title). Add highlights after the 13 Dec report refresh and reshoot.
+- Personal data answered Yes (display name stored with hand-entered values); privacy page updated. Atlassian may ask about the Personal Data Reporting API.
+- Support contact in listing: the dedicated support inbox. Partner verification ticket may start from the approval request; have ID ready.
+- Judge app 9d640e09 stays unlisted; its share link untouched.
