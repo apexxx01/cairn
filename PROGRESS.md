@@ -152,3 +152,10 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Docs corrected: README limits and JUDGES.md now say Rovo is verified on dev only and not reachable on the production test site; receipts.json volunteer row annotated as superseded (fresh sample reads 5); HOW_IT_WORKS has a "Checked on production" section.
 - New production shots: Run proof (all 12 match), Measures list with Open in Jira, plus the earlier eight. Report CI drift shot is still the dev one (a reshoot would alter the sample).
 - Two fresh Opus judges (with and without the video) launched on packets council/G2-wip/JUDGE_RERUN_VIDEO.md and JUDGE_RERUN_NOVIDEO.md.
+
+## 12 Dec (late): advisor decisions applied
+
+- Duplicate "(2)" report page: the title builder ends with the build date and Refresh renames a page to the plain title when the date changes (src/adapters/confluence.ts, upsertPage). So refreshing the Community Foundation report on 13 Dec should drop the "(2)" with no delete. Reshoot the two shots then. VIDEO_PREFLIGHT now says to build each report once on recording day.
+- README story no longer says Cairn serves seven funders: three ship, the rest via Add a funder.
+- Impact evidence search (public sources): nothing solid enough to cite. Kiva's Atlassian story (about 2018) shows Jira as a single source of truth for a nonprofit's work, but it is product/website work. The Mary's Meals and Cancer Research UK pages did not yield readable body text, so nothing about programme tracking could be confirmed. Nothing added to IMPACT.md or the README. A real grant-writer quote is still the fix.
+- Atlassian nonprofit pricing, from search results only (not fetched): a 75% Community License discount on Standard and Premium cloud. Not used in any claim.

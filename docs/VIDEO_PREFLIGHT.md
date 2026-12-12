@@ -35,6 +35,7 @@ Load once, long before the take. Do NOT load the sample on camera in real time: 
 
 - [ ] The sample program is loaded (57 work items, one epic, Participants field present, no warnings). Run it ONCE; do not run it again before the take.
 - [ ] **Progress summary** report for the epic is built (needed for the drift shot 11). Build it BEFORE you create the gap task.
+- [ ] **Build each report only once on recording day.** Report titles end with the build date and a second build the same day gets a " (2)" suffix on screen. A Refresh on a new day renames the page to the plain title.
 - [ ] The **Community Foundation** grant is set up on the epic but its report is NOT yet built (so the build is on camera). Reading-level gains is still missing, so the line is red. (If you built it once to rehearse, you can still re-take: delete nothing, use Refresh, which keeps the red line only while no reading assessments are logged. Once you click **Sample only: fill this gap** the line is green for good on that epic. A re-take then needs a fresh sample load, which means a new epic. Plan for ONE take of the gap-to-green sequence.)
 - [ ] **City Council** funder: set up on the epic, report not built (shot 9 builds it through Rovo).
 - [ ] The Measures editor is at defaults (no "Changed" badge).

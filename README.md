@@ -50,7 +50,7 @@ All shots are from the installed production app on a clean Jira and Confluence s
 
 ## Meet Tendai
 
-Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Seven funders each want a different report, so report season means retyping the same numbers seven ways, and that time comes out of tutoring. A typo on page 9 quietly disagrees with page 2, and nothing on the page shows where a figure came from, so a reader has to ask.
+Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Her funders each want a different report (she answers to seven), so report season means retyping the same numbers over and over, and that time comes out of tutoring. Cairn ships three funder formats and lets her add the rest with Add a funder. A typo on page 9 quietly disagrees with page 2, and nothing on the page shows where a figure came from, so a reader has to ask.
 
 ## What Cairn does
 
