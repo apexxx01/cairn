@@ -36,6 +36,16 @@ Report to a funder that isn't on the list? On the epic's Cairn card, click **Edi
 
 On an existing epic, the **Progress summary** profile applies generic measures (work added, still open, completed, people involved) from the work alone, with no labels or conventions needed.
 
+## Screenshots (production build, sample data)
+
+All shots are from the installed production app on a clean Jira and Confluence site, using Cairn's made-up Reading Buddies program. No real people or funders.
+
+| | |
+|---|---|
+| ![Top of a Cairn report: built-from line, sample-data banner, Reach table](docs/screenshots/report-top-sample-banner-production.jpg) **The report a funder reads.** Built from the epic, with a banner that says the data is made up. | ![Delivery table with plain-English evidence and a View in Jira link on each row, and the red Missing line](docs/screenshots/report-body-plain-evidence-missing-line-production.jpg) **Every figure says how it was counted**, with a link to the same search in Jira's own issue navigator. |
+| ![Cairn card: What's missing, Children who improved their reading level, Open in Jira, Ask someone to log it](docs/screenshots/gap-red-missing-with-open-in-jira-production.jpg) **Red:** Jira has no data for one funder question, so Cairn says so instead of printing a 0. | ![Cairn card: Nothing missing, Community Foundation 4 of 4 ready](docs/screenshots/gap-green-nothing-missing-production.jpg) **Green:** once the work exists in Jira, the same line turns green. (Sample data only: the sample fills the gap for you.) |
+| ![Evidence appendix expanded, listing each work item behind 214 children](docs/screenshots/evidence-appendix-open-production.jpg) **Evidence appendix:** the work items behind each figure, as they were when the page was built. | ![Work not counted in any measure, 19 items](docs/screenshots/work-not-counted-production.jpg) **Work not counted:** what sits under the program but is in no figure, so nothing is hidden. |
+
 ## Meet Tendai
 
 Tendai (a fictional but typical user) is the only grant writer at a twelve-person literacy charity. Her team logs every school partnership and reading session in Jira. Seven funders each want a different report, so report season means retyping the same numbers seven ways, and that time comes out of tutoring. A typo on page 9 quietly disagrees with page 2, and nothing on the page shows where a figure came from, so a reader has to ask.
