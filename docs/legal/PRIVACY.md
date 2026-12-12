@@ -38,7 +38,7 @@ One exception: the Forge logs that I can read may contain issue keys, page IDs a
 Everything stays inside your own Atlassian site, in Forge storage and in Jira and Confluence properties. Nothing is stored anywhere else.
 
 - Your report setup for each epic: the program name, period, funder formats and measures, plus an index of the epics you have set up.
-- Any numbers you enter by hand, with the account ID of the person responsible and any note you add.
+- Any numbers you enter by hand, with the account ID of the person responsible, the display name of the person who entered the number, and any note you add.
 - Links between an epic and the report pages built for it, the space you chose, when each report was built, and the keys of any tasks Cairn created.
 - The ID of the Participants field.
 - For the sample loader: a job record that includes the account ID of the person who started it.
