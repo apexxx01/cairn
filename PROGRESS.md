@@ -126,3 +126,9 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Add a funder dialog opens and accepts input on production (cancelled, nothing saved on the judge site).
 - New shots in docs/screenshots (all production, no DEV badge) and a README gallery. The older DEV-badge shots are still used by HOW_IT_WORKS.md for the Rovo, Run proof, drift and measures-editor evidence and still need a production reshoot.
 - Not done: Rovo build-report / draft-story as a non-admin on a fresh production site. Billing console shows Rovo on cairn-judge-test is on the Free plan (only for paid-seat users). Atlassian also offers "Rovo Standard Beta" ($0, no charge after the beta unless opted in) for standalone users; no plan change made yet, waiting on a yes.
+
+## 12 Dec (later): billing facts and non-admin invite on cairn-judge-test
+
+- Rovo plan on cairn-judge-test switched Free to Standard Beta (USD 0.00/month, no payment method on the billing account, auto-reverts to Free after the beta unless someone opts in). Undo: admin.atlassian.com, Billing, Rovo, Change plan, Free.
+- Invited shraltacc@gmail.com as a regular non-admin user (no administrator access, Jira Administration None, groups jira-users and confluence-users). The invite must be accepted from that account before the Rovo build-report / draft-story test as a non-admin can run.
+- **Risk to fix before 10 Jan 2027:** Confluence on cairn-judge-test is on a Premium free 30-day trial that ends 10 Jan 2027 (estimate USD 14.10 per user after). No payment method is on file, so Atlassian says the subscription will be deactivated, not charged. The judge site needs Confluence for Cairn to work, so before that date move Confluence (and check Jira) to the Free plan via Billing, Change plan, so the judge site cannot go dark during judging.
