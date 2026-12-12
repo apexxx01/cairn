@@ -157,7 +157,8 @@
         "measure": "Active volunteer tutors",
         "pageValue": 1,
         "jiraSearchIssues": 15,
-        "explain": "counts distinct assignees on those 15 sessions; every sample role maps to the one installing user, so it reads 1. Documented in src/core/sample.ts."
+        "explain": "counts distinct assignees on those 15 sessions; every sample role maps to the one installing user, so it reads 1. Documented in src/core/sample.ts.",
+        "note": "Superseded 12 Dec 2026: this run used the earlier sample. A freshly loaded sample counts five volunteer roster tasks and reads 5 (checked on the production judge site)."
       },
       {
         "measure": "New volunteers trained",

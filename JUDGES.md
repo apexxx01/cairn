@@ -5,7 +5,7 @@ Cairn builds each funder's report from the Jira work behind it and links every n
 ## Requirements
 
 - A site with both **Jira and Confluence**. The install link only offers sites that have both.
-- **Rovo is optional.** The Draft story helper needs Rovo enabled on the site; everything else works without it.
+- **Rovo is optional.** The Draft story helper needs Rovo enabled on the site; everything else works without it. Rovo's actions were run on our development site only; on our production test site Rovo was not reachable (see the README's limits), so treat them as unverified in production.
 - Loading the sample program needs a Jira administrator (it creates a project). Without one, Cairn falls back to a sample epic inside an existing project.
 
 ## Try it (3 minutes)

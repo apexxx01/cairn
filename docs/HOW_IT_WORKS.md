@@ -74,7 +74,7 @@ The agent (`cairn-agent` in `manifest.yml`) has three actions: `build-report`, `
 - `resource/agent/prompts/agent.txt` tells the agent to use only returned figures, never compute or round, leave `[add a real example here]` instead of inventing stories, and mark text as a draft.
 - The grant writer pastes the draft into the page. Report CI then checks the digits (section 4). So the control is structural: the model never supplies a number that goes unchecked, though it can still write other claims that CI cannot see.
 
-LIVE (`docs/screenshots/rovo-draft-story-from-verified-figures.jpg`, `docs/screenshots/rovo-draft-leaves-gap-for-real-example.jpg`): the draft used only Jira's figures (214 children, 4 schools, 15 sessions, 4 children, 2 workshops, 2 book drops); it invented an anecdote once, the prompt was tightened, and a re-test left a gap for a real example. The prompt is a mitigation, not a guarantee; LLM behaviour is ASSUMED to vary between runs.
+LIVE on the development site only (shots carry a DEV badge; `docs/screenshots/rovo-draft-story-from-verified-figures.jpg`, `docs/screenshots/rovo-draft-leaves-gap-for-real-example.jpg`): the draft used only Jira's figures (214 children, 4 schools, 15 sessions, 4 children, 2 workshops, 2 book drops); it invented an anecdote once, the prompt was tightened, and a re-test left a gap for a real example. The prompt is a mitigation, not a guarantee; LLM behaviour is ASSUMED to vary between runs.
 
 ## 8. What was rejected, and why
 
@@ -110,3 +110,7 @@ LIVE (`docs/screenshots/rovo-draft-story-from-verified-figures.jpg`, `docs/scree
 | Panel and report speed on the 57-item sample | `receipts.json` `timings` (server-side resolver time only; browser time not measured) |
 | Number fields other than Participants sum correctly | `test/measures-service.test.ts` ("number fields other than Participants"); live NOT exercised |
 | Works on team-managed projects, other sites, non-admin Confluence writers | Not run (`receipts.json` `notYetRun`): ASSUMED |
+
+## Checked on production, 12 Dec 2026
+
+The production build (app version 2.3.0) was checked on a clean second site with the made-up Reading Buddies sample. LIVE: a freshly loaded sample reads "5 volunteers" for active tutors; every evidence line is plain English with a View in Jira link; the Children enrolled link opens Jira's issue navigator with the exact search and 11 issues (Cairn sums 10 because one has no Participants number, and says so); the red Missing line turns to "Nothing missing" once the work exists; the evidence appendix and "Work not counted (19)" expand and read cleanly. A regular, non-admin user opened the epic, saw the Cairn card and built a report (the page is authored by that user). Screenshots: `docs/screenshots/*-production.jpg`. Not verified on production: Rovo (not reachable on that site), a space the user cannot write to, and team-managed projects.

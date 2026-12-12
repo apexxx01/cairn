@@ -59,7 +59,7 @@ Tendai (a fictional but typical user) is the only grant writer at a twelve-perso
 - **Report CI, a spell-check for numbers** (it re-reads the page and compares every figure with Jira). Reports get edited by hand. Cairn's check on the Confluence page flags the one that drifted: "Children enrolled says 250, Jira says 214."
 - **Adjustable to your board, within limits.** In Measures you can point a number at your own labels, issue types, statuses and a number field, and choose which date puts an item in the period, with a live preview. Numbers Jira can't count, like a CRM export, can be typed in; the report labels them as entered by hand, by whom and when.
 - **Handles messy boards honestly.** Work that no measure counts is listed under "Work not counted", never silently included.
-- **Rovo drafts, code checks.** Ask Cairn in Rovo to build a report, explain what's missing for a funder, or draft the story of change. The draft may only use figures Cairn returns, and it leaves a gap where a real example belongs.
+- **Rovo drafts, code checks (optional; needs Rovo on your site).** Ask Cairn in Rovo to build a report, explain what's missing for a funder, or draft the story of change. The draft may only use figures Cairn returns, and it leaves a gap where a real example belongs.
 
 ## How it works
 
@@ -90,7 +90,7 @@ Funder profiles are plain data (`src/core/profiles.ts`). Each one lists the meas
 - **Metrics count direct children of the epic only.** Subtasks show under "Work not counted". Other Jira fields (components, priority, custom text or select fields) can't be mapped today.
 - **Report CI reads digits followed by a unit word** the report uses ("230 children"), matched per unit. Numbers written as words, dates and percentages aren't checked.
 - **Only company-managed projects have been tested.** Team-managed projects are untested.
-- **Rovo's actions** have been run on a development site; a run on a fresh production site is still pending.
+- **Rovo's actions are verified on a development site only.** On our production test site (Rovo on the free Standard Beta plan, Jira and Confluence on Premium trials) Rovo was not reachable for either an admin or a regular user on 12 Dec 2026: no Rovo entry in the app switcher, and the agent list was empty. We could not find a setting that turns it on, so we have not run Cairn's Rovo actions on a fresh production site. Everything else (reports, Report CI, Run proof, Measures, Add a funder, the sample loader) was checked on production, including as a regular non-admin user.
 - Report evidence appendices copy Jira work-item titles onto the page. Read them before sharing a report outside your team, and keep children's names out of issue titles.
 
 ## Development
