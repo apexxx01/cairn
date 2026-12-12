@@ -132,3 +132,15 @@ Follow docs/SECOND_SITE_CHECKLIST.md. Before filming read docs/VIDEO_PREFLIGHT.m
 - Rovo plan on cairn-judge-test switched Free to Standard Beta (USD 0.00/month, no payment method on the billing account, auto-reverts to Free after the beta unless someone opts in). Undo: admin.atlassian.com, Billing, Rovo, Change plan, Free.
 - Invited shraltacc@gmail.com as a regular non-admin user (no administrator access, Jira Administration None, groups jira-users and confluence-users). The invite must be accepted from that account before the Rovo build-report / draft-story test as a non-admin can run.
 - **Risk to fix before 10 Jan 2027:** Confluence on cairn-judge-test is on a Premium free 30-day trial that ends 10 Jan 2027 (estimate USD 14.10 per user after). No payment method is on file, so Atlassian says the subscription will be deactivated, not charged. The judge site needs Confluence for Cairn to work, so before that date move Confluence (and check Jira) to the Free plan via Billing, Change plan, so the judge site cannot go dark during judging.
+
+## 12 Dec (evening): non-admin test as "test member" (shraltacc, regular user, groups jira-users + confluence-users) on cairn-judge-test, production 2.3.0
+
+PASS (no admin rights):
+- Opens epic RBC2-1, the Cairn card appears under Apps and loads with the same data as for the admin.
+- "Build report" on City Council worked. The Confluence page was authored by test member, shows the Sample data banner, plain-English evidence and View in Jira links, 100% ready, same figures (214 children, 5 volunteers). It landed in the admin's personal space (which the card pre-selects and which is open-edit), so the 403 / space-picker path was NOT exercised here.
+
+FAIL / NOT RUN: Rovo build-report and draft-story.
+- Rovo was never reachable for this user: no Rovo entry in the app switcher, no "Ask Rovo" in the Jira top bar, home.atlassian.com/chat redirected to the public "Meet Rovo / Get Rovo" marketing page.
+- Admin side: Rovo plan Standard Beta, 0 Rovo users ever, "Activated sites" tab is empty, Rovo access blocklist empty (nothing blocked). I found no enrol or activate control in AI and Rovo, Rovo access, Rovo overview or the user counts page.
+- So Rovo actions are UNTESTED on a fresh production site. Do not claim them as verified for a non-admin. Same untested state for the admin account on this site. Only dev-site runs are documented (docs/screenshots rovo-*.jpg).
+- Not tried on purpose: the "Try Rovo / Get Rovo" buttons on the marketing page, because they may start a paid trial.
