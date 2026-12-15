@@ -194,3 +194,8 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Apex said yes. forge lint: no issues. Deploy: production, Node 22. Change since prod-4: gap owner label "Who logs this?" only (src/ui/panel.tsx). No manifest or scope change, so no install upgrade prompt.
 - Checked on cairn-judge-test (RBC2-1): the Cairn card renders on the new build; Report CI on the Community Foundation report says "All 8 numbers match Jira".
 - Not seen live: the shortened label itself. RBC2-1's gap is already closed so the dialog does not show; it appears on a fresh sample epic (recording day).
+
+## 15 Dec (later): hero reshot, duplicate page archived, non-admin checks
+- README hero reshot on production (cairn-judge-test, RBC2-1): typed 250 over 214 on the Community Foundation report, Report CI flagged "250 children / Jira says 214" and said 7 other numbers match. The page was then rebuilt from the epic card and Report CI says "All 8 numbers match Jira" again. The shot now shows the current evidence wording (judges had flagged the older copy).
+- Archived (not deleted) the old duplicate Community Foundation page (12 Dec, built from the removed first sample epic RBC-1). Reversible from Confluence's archive.
+- Non-admin checks, run as the site's second account "test member" (confirmed 403 on Jira system settings): Cairn home loads (first load about 15 s, a Forge cold start; warm reload under 5 s), Refresh and Report CI work. NOT tested: loading the sample as a non-admin, because that needs the existing sample deleted first.
