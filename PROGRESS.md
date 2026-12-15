@@ -177,3 +177,9 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Personal data answered Yes (display name stored with hand-entered values); privacy page updated. Atlassian may ask about the Personal Data Reporting API.
 - Support contact in listing: the dedicated support inbox. Partner verification ticket may start from the approval request; have ID ready.
 - Judge app 9d640e09 stays unlisted; its share link untouched.
+
+## 15 Dec: report refreshed, screenshots fixed
+- Community Foundation report on cairn-judge-test (RBC2-1) refreshed on 15 Dec: title is now the plain "... 1 Oct 2026 – 15 Dec 2026" (no "(2)"), built-from line says generated 2026-12-15, 100% ready.
+- That epic's reading-level gap is already closed, so the red gap shots cannot be retaken on it. A fresh sample load (new epic) is needed if the video must film the red-to-green gap live.
+- docs/screenshots: work-not-counted-production.jpg retaken on the refreshed page; report-body-plain-evidence-missing-line-production.jpg cropped to drop the page header that showed "(2)" (content unchanged).
+- The README hero (250 vs 214) already shows the plain title, so it was not reshot.
