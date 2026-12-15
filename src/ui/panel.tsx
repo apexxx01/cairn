@@ -591,7 +591,7 @@ const App = () => {
                     <Stack space="space.100">
                       {g.ownerAccountId ? null : (
                         <UserPicker
-                          label="Who usually logs this?"
+                          label="Who logs this?"
                           name={`owner-${g.metricId}`}
                           placeholder="Pick a teammate (optional)"
                           onChange={(u: unknown) => {
