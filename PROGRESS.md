@@ -189,3 +189,8 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - Production is prod-4 (b1da02a). src/ and manifest.yml are identical to prod-4 except the gap-task owner label, shortened from "Who usually logs this?" to "Who logs this?" (it clipped in the dialog). Needs ONE production deploy with Apex's yes, then check the label and Report CI on RBC2-1.
 - Feature freeze: from here only fixes, proof, polish and written assets.
 - Not doable now: listing highlights (pending approval, listing cannot be edited). A fresh sample load for the red-to-green gap is for recording day only; RBC2-1's gap is already green.
+
+## 15 Dec: production redeployed (app version 2.4.0, tag prod-5, main b9b80b2)
+- Apex said yes. forge lint: no issues. Deploy: production, Node 22. Change since prod-4: gap owner label "Who logs this?" only (src/ui/panel.tsx). No manifest or scope change, so no install upgrade prompt.
+- Checked on cairn-judge-test (RBC2-1): the Cairn card renders on the new build; Report CI on the Community Foundation report says "All 8 numbers match Jira".
+- Not seen live: the shortened label itself. RBC2-1's gap is already closed so the dialog does not show; it appears on a fresh sample epic (recording day).
