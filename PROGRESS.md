@@ -183,3 +183,9 @@ FAIL / NOT RUN: Rovo build-report and draft-story.
 - That epic's reading-level gap is already closed, so the red gap shots cannot be retaken on it. A fresh sample load (new epic) is needed if the video must film the red-to-green gap live.
 - docs/screenshots: work-not-counted-production.jpg retaken on the refreshed page; report-body-plain-evidence-missing-line-production.jpg cropped to drop the page header that showed "(2)" (content unchanged).
 - The README hero (250 vs 214) already shows the plain title, so it was not reshot.
+
+## 15 Dec: G3 feature freeze
+- Decision (advisor-reviewed): no new council round at G3. Since the 12 Dec fresh-judge re-runs (75 with video / 65 without; lineup #2 and #3 of 6) only docs, screenshots and one label string changed, so a round would be inside noise. Scoreboard updated in council/SCOREBOARD.md.
+- Production is prod-4 (b1da02a). src/ and manifest.yml are identical to prod-4 except the gap-task owner label, shortened from "Who usually logs this?" to "Who logs this?" (it clipped in the dialog). Needs ONE production deploy with Apex's yes, then check the label and Report CI on RBC2-1.
+- Feature freeze: from here only fixes, proof, polish and written assets.
+- Not doable now: listing highlights (pending approval, listing cannot be edited). A fresh sample load for the red-to-green gap is for recording day only; RBC2-1's gap is already green.
