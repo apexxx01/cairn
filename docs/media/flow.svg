@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" role="img" aria-labelledby="t d" font-family="ui-sans-serif,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+  <title id="t">How a number travels through Cairn</title>
+  <desc id="d">Enrolment tasks in Jira flow into a counting engine, which writes 214 into a Confluence report. Report CI reads the page back and compares it with Jira. When the page says 250, the check turns red.</desc>
+  <style>
+    .h{fill:#fff;font-size:23px;font-weight:700}.s{fill:#A9B5BE;font-size:16px}.n{fill:#1B252D;font-size:21px;font-weight:800;text-anchor:middle}
+    .wire{fill:none;stroke:#5E7382;stroke-width:3;stroke-dasharray:3 9;stroke-linecap:round}.back{stroke:#7FA892}
+    .pulse{animation:p 6s infinite}.good{animation:g 6s infinite}.bad{animation:b 6s infinite}
+    @keyframes g{0%,55%{opacity:1}60%,95%{opacity:0}100%{opacity:1}}
+    @keyframes b{0%,55%{opacity:0}60%,95%{opacity:1}100%{opacity:0}}
+    @keyframes p{0%,55%{stroke:#7FA892}60%,95%{stroke:#F0604F}100%{stroke:#7FA892}}
+    @media (prefers-reduced-motion:reduce){.dot{display:none}.pulse,.good,.bad{animation:none}.good{opacity:0}.bad{opacity:1}.pulse{stroke:#F0604F}}
+  </style>
+  <defs><radialGradient id="bg" cx="62%" cy="10%" r="95%"><stop offset="0" stop-color="#33434F"/><stop offset=".6" stop-color="#1B252D"/><stop offset="1" stop-color="#151D24"/></radialGradient>
+    <path id="p1" d="M216 126C290 126 300 205 378 205"/><path id="p2" d="M216 205H378"/><path id="p3" d="M216 284C290 284 300 205 378 205"/><path id="p4" d="M560 205H672"/><path id="p5" d="M842 205H956"/><path id="p6" d="M1050 292C1050 410 900 418 600 418S124 410 124 336"/></defs>
+  <rect width="1200" height="470" rx="26" fill="url(#bg)"/>
+  <g class="wires"><use href="#p1" class="wire"/><use href="#p2" class="wire"/><use href="#p3" class="wire"/><use href="#p4" class="wire"/><use href="#p5" class="wire"/><use href="#p6" class="wire back"/></g>
+  <text x="34" y="52" class="h">Jira tasks</text><text x="34" y="75" class="s">the work, already logged</text>
+  <g><rect x="34" y="96" width="182" height="60" rx="13" fill="#fff"/><text x="52" y="122" font-size="14" fill="#5F707C">Greenfield, Year 3</text><text x="52" y="145" font-size="19" font-weight="800" fill="#1B252D">24 children</text>
+    <rect x="34" y="175" width="182" height="60" rx="13" fill="#fff"/><text x="52" y="201" font-size="14" fill="#5F707C">Riverside, Year 3</text><text x="52" y="224" font-size="19" font-weight="800" fill="#1B252D">28 children</text>
+    <rect x="34" y="254" width="182" height="60" rx="13" fill="#fff"/><text x="52" y="280" font-size="14" fill="#5F707C">8 more tasks</text><text x="52" y="303" font-size="19" font-weight="800" fill="#1B252D">162 children</text></g>
+  <g fill="#F2C46D"><circle class="dot" r="7"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#p1"/></animateMotion></circle><circle class="dot" r="7"><animateMotion dur="2.4s" begin=".5s" repeatCount="indefinite"><mpath href="#p2"/></animateMotion></circle><circle class="dot" r="7"><animateMotion dur="2.4s" begin="1s" repeatCount="indefinite"><mpath href="#p3"/></animateMotion></circle>
+    <circle class="dot" r="9"><animateMotion dur="2s" begin=".3s" repeatCount="indefinite"><mpath href="#p4"/></animateMotion></circle><circle class="dot" r="9"><animateMotion dur="2s" begin=".9s" repeatCount="indefinite"><mpath href="#p5"/></animateMotion></circle></g>
+  <circle class="dot" r="8" fill="#A8D5BC"><animateMotion dur="4s" repeatCount="indefinite"><mpath href="#p6"/></animateMotion></circle>
+  <text x="378" y="52" class="h">Counting engine</text><text x="378" y="75" class="s">plain TypeScript, no AI</text>
+  <g transform="translate(469 212)"><ellipse cx="0" cy="60" rx="88" ry="25" fill="#4D6476"/><ellipse cx="4" cy="17" rx="68" ry="21" fill="#7FA892"/><ellipse cx="-4" cy="-20" rx="50" ry="17" fill="#E6DCC8"/><ellipse cx="3" cy="-51" rx="33" ry="14" fill="#93A7B4"/><ellipse cx="0" cy="-76" rx="18" ry="11" fill="#F2C46D"/></g>
+  <text x="672" y="52" class="h">Confluence report</text><text x="672" y="75" class="s">in the funder's format</text>
+  <g><rect x="672" y="100" width="170" height="212" rx="13" fill="#fff"/><rect x="690" y="120" width="104" height="11" rx="5" fill="#2D3A45"/><rect x="690" y="144" width="134" height="7" rx="3" fill="#D5DCE1"/><rect x="690" y="159" width="116" height="7" rx="3" fill="#D5DCE1"/>
+    <text x="690" y="200" font-size="14" fill="#5F707C">Children enrolled</text><text x="690" y="240" font-size="38" font-weight="800" fill="#1F6B4A" class="good">214</text><text x="690" y="240" font-size="38" font-weight="800" fill="#D93A2B" class="bad">250</text><rect x="690" y="262" width="134" height="7" rx="3" fill="#D5DCE1"/><rect x="690" y="277" width="92" height="7" rx="3" fill="#D5DCE1"/></g>
+  <text x="956" y="52" class="h">Report CI</text><text x="956" y="75" class="s">re-reads the page</text>
+  <g><rect x="956" y="118" width="208" height="174" rx="18" fill="#22303A" stroke-width="4" class="pulse" stroke="#7FA892"/>
+    <g class="good"><circle cx="1060" cy="178" r="30" fill="#A8D5BC"/><path d="M1046 179l10 11 19-22" fill="none" stroke="#1B252D" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><text x="1060" y="240" text-anchor="middle" font-size="18" font-weight="700" fill="#fff">Page says 214</text><text x="1060" y="265" text-anchor="middle" font-size="18" fill="#A8D5BC">Jira says 214</text></g>
+    <g class="bad"><circle cx="1060" cy="178" r="30" fill="#F0604F"/><path d="M1049 167l22 22M1071 167l-22 22" stroke="#fff" stroke-width="6" stroke-linecap="round"/><text x="1060" y="240" text-anchor="middle" font-size="18" font-weight="700" fill="#FF9A8D">Page says 250</text><text x="1060" y="265" text-anchor="middle" font-size="18" fill="#fff">Jira says 214</text></g></g>
+  <text x="600" y="450" text-anchor="middle" class="s">counts the live Jira work again and compares it with the page</text>
+</svg>

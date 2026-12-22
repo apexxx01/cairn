@@ -52,4 +52,4 @@ Measured speed of the app itself, so the tool does not become the bottleneck (ME
 - Cairn counts only direct children of the epic. Subtasks appear under "Work not counted".
 - Verified on one development site and one sample program. Team-managed projects, other tenants and several account types were not tested (`receipts.json` `notYetRun`).
 - Sample data demonstrates the mechanism. The figures it produces say nothing about any real program.
-- Test count: 852 tests pass (MEASURED, `npm test`). Tests show the logic behaves as written, not that it fits every board.
+- Test count: 813 tests pass (MEASURED, `npm test`). Tests show the logic behaves as written, not that it fits every board.

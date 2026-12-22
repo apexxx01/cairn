@@ -330,14 +330,21 @@
     "reportCiLive": "Report CI on the banner page (Progress summary, page 5079041) says 'All 4 numbers match Jira' (10 Dec 2026, as the test account). The typed-over-number failure was not re-shot on this build: fb04eed evidence covers it and the banner does not touch the table (unit test shows CI still passes with the banner).",
     "redLineBeat": "RBC6-1 is fully green now; the red-line beat evidence stays the fb04eed capture. Do not reload the sample before the video."
   },
+  "videoStopwatch": {
+    "what": "Build report, from the click to 'Report is ready', timed on the screen recording used in the demo video and README",
+    "clickAtSeconds": 5.73,
+    "readyAtSeconds": 8.53,
+    "elapsedSeconds": 2.8,
+    "note": "One run on the production app, played at real speed with no cuts. Timings vary from run to run."
+  },
   "testSuite": {
-    "measuredOn": "2026-12-11",
-    "commit": "e455cd7 (plus this receipt)",
+    "measuredOn": "2026-12-23",
+    "commit": "574536f",
     "command": "npx vitest run",
-    "files": 29,
-    "tests": 852,
+    "files": 37,
+    "tests": 813,
     "tsc": "clean",
-    "forgeLint": "no issues",
-    "note": "Includes 119 break-it tests (test/fuzz-*.test.ts). Counts include fixtures re-run by importing render tests, so quote them as \"600+\", not as an exact figure."
+    "forgeLint": "no issues (11 Dec 2026)",
+    "note": "Includes 114 break-it tests (test/fuzz-*.test.ts). Earlier counts, up to 852, included 39 repeats caused by importing one test file from three others. The shared helpers now live in test/render-fixture.ts, so each test runs once."
   }
 }

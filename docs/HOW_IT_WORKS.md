@@ -2,7 +2,7 @@
 
 Cairn turns the Jira work under a program epic into a funder report on a Confluence page, and keeps every number on that page traceable and checkable. This page says what the code does, what it deliberately does not do, and where each claim is proven.
 
-Status words used below: **TESTED** means a test in `test/` asserts it (852 tests pass, `npm test`). **LIVE** means it was exercised on the development demo site and is recorded in `receipts.json`, the build log and the screenshots in `docs/screenshots/` (10 to 11 Dec 2026). **ASSUMED** means neither: it follows from the code but nobody has seen it run on a real site.
+Status words used below: **TESTED** means a test in `test/` asserts it (813 tests pass, `npm test`). **LIVE** means it was exercised on the development demo site and is recorded in `receipts.json`, the build log and the screenshots in `docs/screenshots/` (10 to 11 Dec 2026). **ASSUMED** means neither: it follows from the code but nobody has seen it run on a real site.
 
 ## 1. The core rule: code counts, nothing else does
 
