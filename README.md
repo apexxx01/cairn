@@ -12,7 +12,7 @@ Cairn builds the report from Jira, shows what's missing, and catches the number 
 ![Built on Atlassian Forge](https://img.shields.io/badge/built_on-Atlassian_Forge-0C66E4?style=flat-square&labelColor=1B252D)
 [![MIT license](https://img.shields.io/badge/license-MIT-A9B5BE?style=flat-square&labelColor=1B252D)](LICENSE)
 
-[**Watch the video**](VIDEO_URL) &nbsp;|&nbsp; [**For judges**](#for-judges) &nbsp;|&nbsp; [**How it works**](#how-it-works) &nbsp;|&nbsp; [**Try it**](#try-it) &nbsp;|&nbsp; [**What isn't proven**](#limits-and-what-is-not-proven)
+[**Watch the video**](https://youtu.be/-EhLjQRvEPY) &nbsp;|&nbsp; [**For judges**](#for-judges) &nbsp;|&nbsp; [**How it works**](#how-it-works) &nbsp;|&nbsp; [**Try it**](#try-it) &nbsp;|&nbsp; [**What isn't proven**](#limits-and-what-is-not-proven)
 
 </div>
 
@@ -31,7 +31,7 @@ Nothing on the page says it's wrong. Cairn does.
 ## See the whole story in 4 minutes
 
 <div align="center">
-<a href="VIDEO_URL"><img src="docs/media/video.jpg" width="78%" alt="Play the Cairn demo video"></a>
+<a href="https://youtu.be/-EhLjQRvEPY"><img src="docs/media/video.jpg" width="78%" alt="Play the Cairn demo video"></a>
 </div>
 
 ## What it does
@@ -121,7 +121,7 @@ Full write-up: [docs/HOW_IT_WORKS.md](docs/HOW_IT_WORKS.md)
 | **Design** | One card on the epic, one check on the page | [Screenshots](#screenshots) |
 | **Potential impact** | A typical grant takes about 8 hours a year of monitoring, reporting and evaluation, by grantees' own estimate (Center for Effective Philanthropy) | [Sources](docs/PAIN_SOURCES.md), [impact estimates](docs/IMPACT.md) |
 | **Innovation** | Report CI: change a number and watch the page catch it | [The comparison below](#why-not-a-jira-macro-or-a-rovo-summary) |
-| **Presentation** | [The 4-minute video](VIDEO_URL) | [3-minute hands-on path](JUDGES.md) |
+| **Presentation** | [The 4-minute video](https://youtu.be/-EhLjQRvEPY) | [3-minute hands-on path](JUDGES.md) |
 
 Every measured number here and in the video traces back to a run. The timings, including the 2.8-second stopwatch, are in [receipts.json](receipts.json).
 
