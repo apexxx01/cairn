@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { extractNarratives, isPlaceholderOnly, narrativeText } from '../src/core/narrative';
 import { toAdf, type AdfNode } from '../src/core/render/adf';
-import { sampleModel, SITE } from './render.test';
+import { sampleModel, SITE } from './render-fixture';
 
 const items = (m: { sections: ReturnType<typeof sampleModel>['sections'] }) => m.sections.flatMap((s) => s.narratives.map((n) => ({ id: n.item.id, heading: n.item.heading })));
 const para = (t: string): AdfNode => ({ type: 'paragraph', content: [{ type: 'text', text: t }] });

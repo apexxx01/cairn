@@ -6,7 +6,7 @@ import { toAdf, type AdfNode } from '../src/core/render/adf';
 import { buildModel } from '../src/core/render/model';
 import type { FunderProfile, GrantConfig, Period, Unclassified } from '../src/core/contracts';
 import { ciFailBody, ciNarrativeFlagLines, ciNarrativeOkLine, CI_WORDS_NOTE } from '../src/ui/copy';
-import { res, SITE } from './render.test';
+import { res, SITE } from './render-fixture';
 
 const AT = '2026-12-09T11:00:00.000+0000';
 const period: Period = { from: '2026-07-01', toExclusive: '2026-10-01', label: 'Q3 2026 (Jul 1 - Sep 30)' };

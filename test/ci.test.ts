@@ -4,7 +4,7 @@ import { check, parseNumber } from '../src/core/ci';
 import { toAdf } from '../src/core/render/adf';
 import { buildModel } from '../src/core/render/model';
 import type { FunderProfile, GrantConfig, MetricResult } from '../src/core/contracts';
-import { res, sampleModel, SITE, walk } from './render.test';
+import { res, sampleModel, SITE, walk } from './render-fixture';
 
 type N = { type: string; text?: string; attrs?: any; content?: N[]; marks?: any[] };
 const AT = '2026-12-09T11:00:00.000+0000';
